@@ -123,6 +123,61 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 @media(max-width:850px){.project-inside{grid-template-columns:1fr}.inside-nav{min-height:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:10px}.inside-nav>strong{margin:6px}.inside-nav-note{display:none}.inside-nav-btn{width:auto;padding:10px 11px}.plan-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.plan-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.plan-thumbnail{height:105px}.plan-card-info{padding:8px;font-size:12px}.plan-controlbar #planSearch{width:100%}.plan-controlbar .actions{width:100%}.plan-controlbar .actions input{flex:1}.plan-controlbar #planFolderFilter{flex:1;width:auto}.plan-editor-bar{gap:8px}.plan-editor-bar .actions{width:100%}}
 @media print{.inside-nav,.plan-controlbar,.folder-trail,.plan-editor-bar{display:none!important}.project-inside{display:block}.inside-main{padding:0}}
+
+/* Fieldwire-inspired plan working area: drawing-first, tools beside image, tasks on right */
+body.plan-open .shell{max-width:none;padding-left:18px;padding-right:18px}
+body.plan-open .project-inside{grid-template-columns:190px minmax(0,1fr);gap:12px}
+body.plan-open .inside-main{min-width:0}
+#planEditor .plan-editor-bar{background:#fff;position:relative;margin:0 0 12px;padding:12px 3px;border-bottom:1px solid #ccc}
+#planEditor .plan-editor-bar>strong{font-size:19px}
+#planEditor .workspace{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:12px;align-items:stretch}
+#planEditor .maparea{min-width:0}
+#planEditor .drawing-panel{position:relative;min-height:calc(100vh - 265px);padding:16px 14px 18px 64px;margin-bottom:0;border:1px solid #d6d6d6;border-radius:8px}
+#planEditor .drawing-head{margin-bottom:12px;gap:10px}
+#planEditor .drawing-head h2{font-size:16px;margin-bottom:3px}
+#planEditor .drawing-head p{margin-bottom:0;font-size:11px}
+#planEditor .drawing-head .btn{font-size:11px;white-space:nowrap}
+#planEditor #tools{position:absolute;left:9px;top:87px;z-index:5;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:4px;width:43px;margin:0;padding:5px 3px;background:#292929;border-radius:7px}
+#planEditor #tools .btn{border:0;border-radius:5px;background:#292929;color:#fff;min-height:37px;min-width:37px;padding:6px 3px;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden}
+#planEditor #tools .btn:hover,#planEditor #tools .btn.active{background:#d8ff00;color:#111}
+#planEditor #tools .divider{width:29px;height:1px;margin:5px auto;border:0;border-top:1px solid #707070}
+#planEditor #tools #zoomLabel{color:#fff;font-size:9px;text-align:center;padding:2px 0;white-space:nowrap}
+#planEditor .stage-outer{background:#f4f4f4;border:1px solid #e8e8e8;border-radius:5px;min-height:calc(100vh - 370px);align-items:center;justify-content:center;padding:14px;overflow:auto}
+#planEditor .stage{margin:auto;flex:0 0 auto}
+#planEditor .side{border:1px solid #dedede;border-radius:8px;box-shadow:none;position:sticky;top:10px;max-height:calc(100vh - 80px);margin:0;padding:16px}
+#planEditor .side h2{font-size:18px}
+#planEditor #tasks .taskitem{padding:13px 7px;border:1px solid #eee;margin:0 0 6px;border-radius:6px}
+#planEditor #tasks .taskitem.selected{background:#f3ffdb;border-color:#c2d698}
+#planEditor .toolhint{margin-bottom:0;font-size:11px}
+body.plan-tasks-hidden #planEditor .workspace{grid-template-columns:minmax(0,1fr)}
+body.plan-tasks-hidden #planEditor .side{display:none}
+body.plan-focus .top,body.plan-focus #projectWorkspace>.headerline,body.plan-focus #projectWorkspace>.notice,body.plan-focus #projectWorkspace>.panel,body.plan-focus .inside-nav{display:none!important}
+body.plan-focus .shell{padding-top:8px;padding-bottom:15px}
+body.plan-focus .project-inside{display:block;margin:0}
+body.plan-focus #planEditor .drawing-panel{min-height:calc(100vh - 135px)}
+body.plan-focus #planEditor .stage-outer{min-height:calc(100vh - 225px)}
+@media(max-width:1100px){
+body.plan-open .project-inside{grid-template-columns:1fr}
+body.plan-open .inside-nav{min-height:0;display:flex;gap:5px;flex-wrap:wrap;padding:8px}
+body.plan-open .inside-nav-note{display:none}
+body.plan-open .inside-nav>strong{margin:6px}
+body.plan-open .inside-nav-btn{width:auto;padding:9px 10px}
+}
+@media(max-width:820px){
+#planEditor .workspace{grid-template-columns:minmax(0,1fr)}
+#planEditor .side{position:static;max-height:none}
+#planEditor .stage-outer{min-height:340px}
+}
+@media(max-width:600px){
+body.plan-open .shell{padding-left:9px;padding-right:9px}
+#planEditor .drawing-panel{padding-left:52px;padding-right:8px;min-height:330px}
+#planEditor #tools{left:5px;top:110px;width:40px}
+#planEditor #tools .btn{min-width:34px;min-height:35px;font-size:15px}
+#planEditor .stage-outer{min-height:280px;padding:5px}
+#planEditor .plan-editor-bar .actions{width:auto}
+#planEditor .drawing-head{align-items:start}
+}
+@media print{body.plan-open .shell{padding:0}#planEditor .drawing-panel{padding:0;border:0}#planEditor .side{position:static;max-height:none}body.plan-tasks-hidden #planEditor .side{display:block}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -169,11 +224,11 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 <section id="projectTasksView" class="inside-section hidden"><h2>All tasks</h2><p>Tasks across every uploaded plan. Open any task to jump to its drawing.</p><div id="allTasksList"></div></section>
 <section id="projectDetailsView" class="inside-section hidden"><h2>Project details</h2><p>Change the project title, client, site and service type in the fields above. This trial keeps its records on your device.</p></section>
 <div id="planEditor" class="hidden">
-<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← Plans</button><strong id="openPlanName">Drawing</strong><div class="actions"><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
+<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><div class="actions"><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
 <div class="maparea">
-<section class="panel"><div class="headerline"><div><h2>Drawing / site photograph</h2><p class="muted">One image per trial project. Tap a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Upload photo / drawing</label><input id="imageUpload" type="file" accept="image/*"></div>
-<div class="toolbar no-print" id="tools">
+<section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Replace image</label><input id="imageUpload" type="file" accept="image/*"></div>
+<div class="toolbar no-print" id="tools" aria-label="Plan markup tools">
 <button class="btn active" data-tool="pin" title="Tap the image to place a new task">⌖ Pin / task</button>
 <button class="btn outline" data-tool="select" title="Select a task or annotation">↖ Select</button>
 <button class="btn outline" data-tool="pen" title="Draw on image">✎ Draw</button>
@@ -191,7 +246,7 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 <div class="stage prompt-cursor" id="stage" style="display:none"><img id="baseImage" alt="Project drawing or site image"><svg id="drawing" viewBox="0 0 1000 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg><div id="markerLayer"></div></div></div>
 <p class="toolhint" id="toolHint">Upload an image, then choose Pin / task and click where the issue is located.</p>
 </section></div>
-<aside class="panel side"><div class="sidehead"><h2>Tasks & observations</h2><span id="taskCount" class="count">0</span></div>
+<aside class="panel side"><div class="sidehead"><h2>Tasks</h2><span id="taskCount" class="count">0</span></div>
 <div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
 <div id="tasks"></div>
 <div id="taskDetail"><div id="taskEditor">
@@ -286,6 +341,9 @@ function renderPlanLibrary(){
  $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':'No drawings in this folder yet. Choose New plan to upload an image.';
 }
 function showProjectSection(name){
+ document.body.classList.remove('plan-open','plan-focus','plan-tasks-hidden');
+ $('focusPlan').textContent='⛶ Focus view';$('focusPlan').setAttribute('aria-pressed','false');
+ $('toggleTaskPanel').textContent='Hide tasks';$('toggleTaskPanel').setAttribute('aria-pressed','false');
  openedPlanId=null;
  $('planEditor').classList.add('hidden');
  for(const part of ['plans','tasks','details'])$(''+({plans:'plansLibrary',tasks:'projectTasksView',details:'projectDetailsView'}[part])).classList.toggle('hidden',part!==name);
@@ -301,6 +359,7 @@ async function openPlan(id){
  if(openedPlanId)await save();
  const plan=project.plans.find(p=>p.id===id);if(!plan)return;
  openedPlanId=plan.id;
+ document.body.classList.add('plan-open');
  // Legacy editor fields are aliases to the selected plan; save() copies changes back.
  project.image=plan.image||'';project.tasks=plan.tasks||[];project.marks=plan.marks||[];
  selected=null;working=null;zoom=1;
@@ -311,6 +370,16 @@ async function openPlan(id){
  window.scrollTo({top:0,behavior:'instant'});
 }
 $('backToPlans').onclick=async()=>{await save();showProjectSection('plans')};
+$('toggleTaskPanel').onclick=()=>{
+ const hidden=document.body.classList.toggle('plan-tasks-hidden');
+ $('toggleTaskPanel').textContent=hidden?'Show tasks':'Hide tasks';
+ $('toggleTaskPanel').setAttribute('aria-pressed',String(hidden));
+};
+$('focusPlan').onclick=()=>{
+ const focused=document.body.classList.toggle('plan-focus');
+ $('focusPlan').textContent=focused?'Exit focus':'⛶ Focus view';
+ $('focusPlan').setAttribute('aria-pressed',String(focused));
+};
 $('newPlanButton').onclick=()=>$('newPlanUpload').click();
 $('newPlanUpload').onchange=async e=>{
  const files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));if(!files.length)return;
