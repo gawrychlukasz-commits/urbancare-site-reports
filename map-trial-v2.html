@@ -416,11 +416,11 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(k
 function dbAll(){return new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 function dbPut(p){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').put(p);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function dbDelete(id){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
-function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],projectStatus:'current',favorite:false,created:Date.now(),updated:Date.now()}}
+function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],projectStatus:'current',projectCode:'',projectTimezone:'Australia/Sydney',projectMeasurement:'metric',projectCurrency:'AUD',projectWorkDays:'all',projectNotes:'',favorite:false,created:Date.now(),updated:Date.now()}}
 async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.updated);const pick=$('projectSelect');const prior=project?.id;pick.replaceChildren(...all.map(p=>new Option((p.title||'Untitled')+' · '+(p.client||'No client'),p.id)));if(prior&&all.some(p=>p.id===prior))pick.value=prior;renderProjectCards()}
 function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
 function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
-function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value;syncOpenedPlan()}
+function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value;for(const id of ['projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])project[id]=$(id).value;syncOpenedPlan()}
 function scheduleSave(){clearTimeout(saveTimer);message('Unsaved changes…');saveTimer=setTimeout(save,450)}
 async function save(){if(!project)return;collect();project.updated=Date.now();try{await dbPut(project);message('Saved on this device ✓');await reloadProjects()}catch(e){message('Save failed — storage may be full: '+e.message)}}
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
@@ -428,7 +428,7 @@ async function choose(id){
  clearTimeout(saveTimer);if(project)await save();
  project=all.find(p=>p.id===id)||blankProject();migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
  $('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;
- $('projectStatus').value=project.projectStatus||'current';showWorkspace();showProjectSection('plans');renderPlanLibrary();
+ $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;showWorkspace();showProjectSection('plans');renderPlanLibrary();
 }
 
 function migratePlans(p){
@@ -484,11 +484,12 @@ function showProjectSection(name){
  $('toggleTaskPanel').textContent='Hide tasks';$('toggleTaskPanel').setAttribute('aria-pressed','false');
  openedPlanId=null;
  $('planEditor').classList.add('hidden');
- for(const part of ['plans','tasks','details'])$(''+({plans:'plansLibrary',tasks:'projectTasksView',details:'projectDetailsView'}[part])).classList.toggle('hidden',part!==name);
+ for(const part of ['plans','tasks','settings'])$({plans:'plansLibrary',tasks:'projectTasksView',settings:'projectSettingsView'}[part]).classList.toggle('hidden',part!==name);
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===name));
  if(name==='plans')renderPlanLibrary();
  if(name==='tasks')renderAllTasks();
 }
+$('settingsBackPlans').onclick=async()=>{await save();showProjectSection('plans')};
 document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
  if(openedPlanId)await save();
  showProjectSection(b.dataset.section);
@@ -750,13 +751,14 @@ $('clearDrawing').onclick=()=>{if(project.marks.length&&confirm('Clear all annot
 $('zoomIn').onclick=()=>{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()};
 $('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()};
 $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
-for(const id of ['projectTitle','client','site','service','projectStatus'])$(id).addEventListener('input',()=>{collect();if(id==='service')renderDetail();scheduleSave()});
+for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{collect();if(id==='service'&&openedPlanId)renderDetail();if(id==='projectTitle'||id==='client'||id==='site')showWorkspaceHeader();scheduleSave()});
 $('client').addEventListener('change',applyClient);
 $('newProject').onclick=async()=>{if(project)await save();project=blankProject();await dbPut(project);await reloadProjects();await choose(project.id);message('New trial project created')};
 $('homeNewProject').onclick=()=> $('newProject').click();
 $('backToProjects').onclick=async()=>{if(project)await save();showHome()};
 function showHome(){$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
-function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27);window.scrollTo({top:0,behavior:'instant'})}
+function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27)}
+function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');showWorkspaceHeader();window.scrollTo({top:0,behavior:'instant'})}
 function renderProjectCards(){
  const root=$('projectCards');if(!root)return;
  const search=$('homeSearch').value.trim().toLowerCase(),filter=$('homeStatus').value,sort=$('homeSort').value;
