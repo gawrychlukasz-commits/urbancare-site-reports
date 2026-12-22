@@ -474,7 +474,7 @@ function renderPlanLibrary(){
   const count=document.createElement('small');count.textContent=(plan.tasks?.length||0)+' pins';
   details.append(name,count);card.append(thumb,details);
   if(plan.tasks?.length){const bubble=document.createElement('span');bubble.className='plan-bubble';bubble.textContent=plan.tasks.length;card.append(bubble)}
-  card.onclick=()=>openPlan(plan.id);target.append(card);
+  card.onclick=async()=>{try{await openPlan(plan.id)}catch(err){console.error('URBANCARE plan open failed',err);alert('Unable to open plan: '+(err?.message||err))}};target.append(card);
  }
  $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':'No drawings in this folder yet. Choose New plan to upload an image.';
 }
@@ -495,18 +495,33 @@ document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
  showProjectSection(b.dataset.section);
 });
 async function openPlan(id){
+ if(!project)throw new Error('No active project. Open a project first.');
  if(openedPlanId)await save();
- const plan=project.plans.find(p=>p.id===id);if(!plan)return;
+ const plan=project.plans?.find(p=>p.id===id);
+ if(!plan)throw new Error('This plan is no longer in the project. Return to Plans and refresh.');
+ const editor=$('planEditor'),drawing=$('baseImage'),tasks=$('tasks');
+ if(!editor||!drawing||!tasks)throw new Error('The plan editor is incomplete. Refresh this page to load the latest version.');
+ // Activate the drawing BEFORE rendering so a faulty field can never leave the view blank.
  openedPlanId=plan.id;
- document.body.classList.add('plan-open');
- // Legacy editor fields are aliases to the selected plan; save() copies changes back.
- project.image=plan.image||'';project.tasks=plan.tasks||[];project.marks=plan.marks||[];
+ project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
  selected=null;working=null;zoom=1;
- $('openPlanName').textContent=plan.name;
- for(const item of ['plansLibrary','projectTasksView','projectSettingsView']){const section=$(item);if(section)section.classList.add('hidden');}
- $('planEditor').classList.remove('hidden');
- render();
- window.scrollTo({top:0,behavior:'instant'});
+ $('openPlanName').textContent=plan.name||'Untitled plan';
+ for(const item of ['plansLibrary','projectTasksView','projectSettingsView'])$(item)?.classList.add('hidden');
+ editor.classList.remove('hidden');
+ document.body.classList.add('plan-open');
+ document.body.classList.remove('plan-focus','plan-tasks-hidden');
+ $('toggleTaskPanel').textContent='Hide tasks';
+ $('focusPlan').textContent='⛶ Focus view';
+ try{render()}catch(err){
+   console.error('Plan editor render failure',err);
+   const state=$('status');if(state)state.textContent='Drawing opened. Editor needs attention: '+err.message;
+   // Preserve image view even if a task detail fails.
+   drawing.src=project.image||'';
+   $('stage').style.display=project.image?'block':'none';
+   $('emptyImage').style.display=project.image?'none':'block';
+   alert('Plan opened, but some tools could not load: '+err.message);
+ }
+ editor.scrollIntoView({block:'start',behavior:'instant'});
 }
 $('backToPlans').onclick=async()=>{await save();showProjectSection('plans')};
 $('toggleTaskPanel').onclick=()=>{
