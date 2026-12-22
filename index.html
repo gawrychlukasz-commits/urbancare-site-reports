@@ -212,12 +212,19 @@ h3{font-weight:500;color:#111}
 @media(max-width:640px){.card{border-radius:16px}.top{padding:15px 17px}.shell{padding:24px 15px 90px}}
 }
 
+
+.trial-head-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.trial-launch{display:inline-flex;text-decoration:none;align-items:center;gap:9px;white-space:nowrap;background:#fff!important;color:#111!important;border:1px solid #111!important;border-radius:24px!important}
+.trial-launch:hover{background:#d8ff00!important;color:#111!important}
+.trial-label{font-size:9px;letter-spacing:.07em;border:1px solid #111;border-radius:15px;padding:1px 6px;background:#d8ff00;color:#111}
+@media(max-width:640px){.trial-head-actions{width:100%;justify-content:flex-start}.trial-launch{font-size:12px}}
+@media print{.trial-head-actions{display:none!important}}
 </style>
 </head>
 <body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE</small></div><div style="text-align:right"><span style="font-size:12px">SITE REPORTS</span><br><a href="https://urbancare.au" target="_blank" rel="noopener">urbancare.au</a></div></header>
 <main class="shell">
-<div class="headline"><div><h1 id="pageHeading">Site inspection reports</h1><p class="muted" id="pageIntro">Record observations on site and generate a client-ready PDF.</p></div><button id="newBtn" class="btn">+ New report</button></div>
+<div class="headline"><div><h1 id="pageHeading">Site inspection reports</h1><p class="muted" id="pageIntro">Record observations on site and generate a client-ready PDF.</p></div><div class="trial-head-actions"><a href="./map-trial.html" class="btn light trial-launch" title="Try the standalone photo, plan and task pin workspace">⌖ Map & Tasks <span class="trial-label">TRIAL</span></a><button id="newBtn" class="btn">+ New report</button></div></div>
 <div class="banner">Private-by-device version: reports, client details and photos are stored only in this browser on this device. They are <b>not uploaded to GitHub</b>, and they will not sync to another phone. Back up reports using <b>Export backup</b>. Do not use private/incognito mode or clear site data.</div>
 <section id="home">
  <div class="card"><div class="card-title"><h2>Your reports</h2><div class="btnrow"><button id="exportBtn" class="btn light">Export backup</button><label class="btn light" style="cursor:pointer">Import backup<input id="importFile" type="file" accept="application/json" hidden></label></div></div><div class="field" style="margin-bottom:14px"><label for="search">Search reports</label><input id="search" placeholder="Client, site or report number"></div><div id="reportList" class="listing"></div></div>
