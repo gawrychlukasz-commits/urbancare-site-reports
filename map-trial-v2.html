@@ -658,7 +658,7 @@ $('taskAddLink').onclick=()=>{
  const t=selectedTask();closeAttachMenu();if(!t)return;
  const raw=prompt('Paste a website URL (https://...)');if(raw===null)return;
  const url=raw.trim();
- if(!/^https?:\/\/[^\\s]+$/i.test(url)||url.length>2048)return alert('Enter a valid http:// or https:// URL.');
+ if(!/^https?:\/\/[^\s]+$/i.test(url)||url.length>2048)return alert('Enter a valid http:// or https:// URL.');
  const text=prompt('Optional link description:','')||'';
  (t.activity||(t.activity=[])).push({id:uuid(),type:'link',url,text:text.trim().slice(0,300),created:Date.now()});
  renderModalExtras();scheduleSave();
