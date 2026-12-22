@@ -85,6 +85,44 @@ input:focus,select:focus,textarea:focus{outline:2px solid #222}
 @media(max-width:600px){.shell{padding:19px 12px}.fields{grid-template-columns:1fr}.panel{padding:14px}.top{padding:12px}.stage-outer{min-height:220px}.toolbar .btn{padding:7px 10px}}
 @media print{.top,.headerline .actions,.toolbar,.notice,.no-print,.project-list,#taskDetail,#imageUpload,.btn{display:none!important}
 body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{display:block}.stage-outer{min-height:0;border:0}.side{max-height:none;overflow:visible}.taskitem{break-inside:avoid}h1{font-size:24pt}}
+
+/* Project workspace / plans-library experiment */
+.project-inside{display:grid;grid-template-columns:205px minmax(0,1fr);gap:16px;align-items:stretch;margin:16px 0}
+.inside-nav{border-radius:9px;background:#292929;color:#fff;padding:17px 10px;min-height:490px}
+.inside-nav>strong{display:block;margin:3px 10px 18px;color:#ccc;font-size:11px;letter-spacing:.13em}
+.inside-nav-btn{width:100%;display:flex;align-items:center;gap:5px;text-align:left;border:none;border-radius:5px;padding:13px 12px;background:transparent;color:#ddd;font-size:13px}
+.inside-nav-btn span{margin-left:auto;color:inherit;font-size:11px}
+.inside-nav-btn:hover{background:#444}.inside-nav-btn.active{background:#d8ff00;color:#111}
+.inside-nav-note{border-top:1px solid #555;margin:25px 10px 0;padding-top:18px;font-size:11px;color:#bdbdbd;line-height:1.6}
+.inside-main{min-width:0;padding:5px 0 0}
+.plan-controlbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #ddd;padding:0 0 16px}
+.plan-controlbar #planSearch{width:190px;min-width:130px}
+.plan-controlbar #planFolderFilter{width:155px;min-width:120px}
+.folder-trail{font-size:13px;color:#555;padding:17px 0}
+.folder-trail button{background:none;border:0;color:#111;text-decoration:underline;cursor:pointer;padding:0 4px}
+.plan-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;align-items:start}
+.plan-card{position:relative;border:1px solid #ccc;background:#fff;min-width:0;cursor:pointer;text-align:left;padding:0;display:flex;flex-direction:column;min-height:175px;overflow:hidden}
+.plan-card:hover{border-color:#222;box-shadow:0 3px 15px #0002}
+.plan-thumbnail{height:130px;background:#f5f5f4;display:grid;place-items:center;overflow:hidden}
+.plan-thumbnail img{width:100%;height:100%;object-fit:contain}
+.plan-card-info{padding:9px 11px;font-size:13px;font-weight:550;display:flex;justify-content:space-between;gap:6px}
+.plan-card-info small{font-size:11px;font-weight:400;color:#666}
+.plan-bubble{position:absolute;right:7px;top:7px;z-index:2;border-radius:20px;padding:2px 7px;background:#d8ff00;border:1px solid #111;font-size:11px}
+.folder-card .plan-thumbnail{font-size:50px;color:#555}
+.plan-cards.list-mode{display:flex;flex-direction:column;gap:6px}
+.plan-cards.list-mode .plan-card{min-height:65px;width:100%;flex-direction:row;align-items:center}
+.plan-cards.list-mode .plan-thumbnail{height:63px;width:100px;flex:0 0 100px}
+.plan-cards.list-mode .plan-card-info{flex:1}
+.plan-editor-bar{display:flex;align-items:center;gap:15px;flex-wrap:wrap;border-bottom:1px solid #ddd;padding:10px 0 18px;margin-bottom:20px}
+.plan-editor-bar>strong{font-size:20px;font-weight:450;letter-spacing:-.03em;margin-right:auto}
+.inside-section>h2{margin:15px 0}
+.all-task-row{border-bottom:1px solid #ddd;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 7px;cursor:pointer}
+.all-task-row:hover{background:#f3f3ef}
+.all-task-row .muted{font-size:12px}
+@media(max-width:1200px){.plan-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.project-inside{grid-template-columns:1fr}.inside-nav{min-height:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:10px}.inside-nav>strong{margin:6px}.inside-nav-note{display:none}.inside-nav-btn{width:auto;padding:10px 11px}.plan-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.plan-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.plan-thumbnail{height:105px}.plan-card-info{padding:8px;font-size:12px}.plan-controlbar #planSearch{width:100%}.plan-controlbar .actions{width:100%}.plan-controlbar .actions input{flex:1}.plan-controlbar #planFolderFilter{flex:1;width:auto}.plan-editor-bar{gap:8px}.plan-editor-bar .actions{width:100%}}
+@media print{.inside-nav,.plan-controlbar,.folder-trail,.plan-editor-bar{display:none!important}.project-inside{display:block}.inside-main{padding:0}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -98,9 +136,9 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
  <p class="muted home-disclaimer">Trial projects are stored only in this browser. They are not yet part of the main Reports register. Use Export project for backups.</p>
 </section>
 <div id="projectWorkspace" class="hidden">
-<div class="headerline"><div><div class="eyebrow">EXPERIMENTAL WORKSPACE · NOT A COMPLETED REPORT</div><h1>Project map & tasks</h1><p>Place defects, work areas and observations directly on a site image.</p></div>
+<div class="headerline"><div><div class="eyebrow">URBANCARE / PROJECT WORKSPACE · TRIAL</div><h1 id="workspaceTitle">Project</h1><p id="workspaceSubtitle">Plans, site photographs, task pins and observations.</p></div>
 <div class="actions"><button class="btn outline" type="button" id="backToProjects">← Projects</button><button class="btn outline" id="newProject">+ New project</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
-<div class="notice">TRIAL VERSION — Independent from completed URBANCARE reports. Projects and images are saved only in this browser on this device. Export backups before clearing browser data or changing devices. No client emails are sent.</div>
+<div class="notice">TRIAL VERSION — Independent from completed URBANCARE reports. Plans and task photos are saved only in this browser. Export backups regularly. No client emails are sent.</div>
 <section class="panel no-print"><div class="project-list"><label for="projectSelect" style="margin:0">Saved projects</label><select id="projectSelect"></select><button id="deleteProject" class="btn danger">Delete project</button><label class="btn outline" for="importProject" style="margin:0">Import backup</label><input id="importProject" type="file" accept=".json,application/json" style="display:none"></div></section>
 <section class="panel"><div class="fields">
 <div><label>Project title</label><input id="projectTitle" placeholder="e.g. Building exterior inspection" maxlength="150"></div>
@@ -109,6 +147,29 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 <div><label>Service / report type</label><select id="service"></select></div>
 <div><label>Project status</label><select id="projectStatus"><option value="current">Current</option><option value="completed">Completed</option></select></div>
 </div></section>
+<div class="project-inside">
+<nav class="inside-nav no-print" aria-label="Project sections">
+ <strong id="insideProjectLabel">PROJECT</strong>
+ <button class="inside-nav-btn active" data-section="plans">▧ &nbsp;Plans <span id="navPlanCount">0</span></button>
+ <button class="inside-nav-btn" data-section="tasks">☷ &nbsp;Tasks <span id="navTaskCount">0</span></button>
+ <button class="inside-nav-btn" data-section="details">▤ &nbsp;Project details</button>
+ <div class="inside-nav-note">Select a plan to place pins, attach photos and mark work areas.</div>
+</nav>
+<div class="inside-main">
+<section id="plansLibrary" class="inside-section">
+ <div class="plan-controlbar">
+  <div class="actions"><button class="btn" type="button" id="newPlanButton">+ New plan</button><button class="btn outline" type="button" id="newFolderButton">+ New folder</button>
+  <input type="file" id="newPlanUpload" accept="image/*" multiple hidden></div>
+  <div class="actions"><input type="search" id="planSearch" placeholder="Search plans..." aria-label="Search plans"><select id="planFolderFilter" aria-label="Filter plan folder"><option value="all">All folders</option></select><button class="btn outline" id="togglePlanView" type="button">☰ List</button></div>
+ </div>
+ <div id="folderTrail" class="folder-trail"></div>
+ <div id="planCards" class="plan-cards"></div>
+ <p class="muted" id="planEmpty"></p>
+</section>
+<section id="projectTasksView" class="inside-section hidden"><h2>All tasks</h2><p>Tasks across every uploaded plan. Open any task to jump to its drawing.</p><div id="allTasksList"></div></section>
+<section id="projectDetailsView" class="inside-section hidden"><h2>Project details</h2><p>Change the project title, client, site and service type in the fields above. This trial keeps its records on your device.</p></section>
+<div id="planEditor" class="hidden">
+<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← Plans</button><strong id="openPlanName">Drawing</strong><div class="actions"><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
 <div class="maparea">
 <section class="panel"><div class="headerline"><div><h2>Drawing / site photograph</h2><p class="muted">One image per trial project. Tap a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Upload photo / drawing</label><input id="imageUpload" type="file" accept="image/*"></div>
@@ -144,6 +205,8 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 </div></div><div id="noTask" class="muted">Click an existing pin or add a new pin on your image to edit its details.</div>
 <div class="statusline" id="status">No project saved yet.</div>
 </aside></div>
+</div>
+</div>
 </div>
 </main>
 <script>
