@@ -503,7 +503,7 @@ async function openPlan(id){
  project.image=plan.image||'';project.tasks=plan.tasks||[];project.marks=plan.marks||[];
  selected=null;working=null;zoom=1;
  $('openPlanName').textContent=plan.name;
- for(const item of ['plansLibrary','projectTasksView','projectDetailsView'])$(item).classList.add('hidden');
+ for(const item of ['plansLibrary','projectTasksView','projectSettingsView']){const section=$(item);if(section)section.classList.add('hidden');}
  $('planEditor').classList.remove('hidden');
  render();
  window.scrollTo({top:0,behavior:'instant'});
