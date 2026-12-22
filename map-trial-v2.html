@@ -250,6 +250,25 @@ body.task-modal-open{overflow:hidden}
 .activity-entry .attachment-link:hover{border-bottom-color:#111}
 .activity-entry .entry-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .activity-entry .entry-remove{background:none;border:0;color:#9d2525;cursor:pointer;font-size:12px}
+
+.inside-nav{display:flex;flex-direction:column}
+.inside-nav-bottom{margin-top:auto;border-top:1px solid #5b5b5b;padding:12px 0 0}
+.inside-nav-bottom .inside-settings-btn{width:100%;font-size:14px}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:4px 0 22px}
+.settings-heading h2{font-size:30px;font-weight:450;letter-spacing:-.045em;margin:8px 0}.settings-heading p{margin:0}
+.settings-card{background:#fff;border:1px solid #d1d1d1;border-radius:10px;margin:0 0 20px;overflow:hidden}
+.settings-card-title{padding:18px 23px;border-bottom:1px solid #ddd;display:flex;justify-content:space-between;align-items:center}
+.settings-card-title h3{font-size:18px;font-weight:550;margin:0}.settings-card-title span{font-size:10px;letter-spacing:.12em;color:#777}
+.settings-fields{padding:23px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
+.settings-field{min-width:0}.settings-field label{font-size:13px;font-weight:550;color:#333}
+.settings-field input,.settings-field select,.settings-field textarea{width:100%;border:1px solid #bbb;border-radius:6px;min-height:43px}
+.settings-field.settings-wide{grid-column:span 2}.settings-card>p{margin:18px 23px}
+.settings-record-actions{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:20px 23px}
+.settings-record-actions>div{min-width:220px;flex:1}.settings-record-actions .btn{white-space:nowrap}
+body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
+@media(max-width:1100px){.inside-nav{display:flex!important;flex-direction:row!important;align-items:center!important;min-height:0!important}.inside-nav-bottom{margin:0 0 0 auto;border:0;padding:0}.inside-nav-bottom .inside-settings-btn{width:auto}}
+@media(max-width:650px){.settings-fields{grid-template-columns:1fr;padding:17px;gap:14px}.settings-field.settings-wide{grid-column:auto}.settings-heading{flex-wrap:wrap}.inside-nav-bottom{margin-left:0}}
+@media print{#projectSettingsView,.inside-nav-bottom{display:none!important}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -266,21 +285,13 @@ body.task-modal-open{overflow:hidden}
 <div class="headerline"><div><div class="eyebrow">URBANCARE / PROJECT WORKSPACE · TRIAL</div><h1 id="workspaceTitle">Project</h1><p id="workspaceSubtitle">Plans, site photographs, task pins and observations.</p></div>
 <div class="actions"><button class="btn outline" type="button" id="backToProjects">← Projects</button><button class="btn outline" id="newProject">+ New project</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
 <div class="notice">TRIAL VERSION — Independent from completed URBANCARE reports. Plans and task photos are saved only in this browser. Export backups regularly. No client emails are sent.</div>
-<section class="panel no-print"><div class="project-list"><label for="projectSelect" style="margin:0">Saved projects</label><select id="projectSelect"></select><button id="deleteProject" class="btn danger">Delete project</button><label class="btn outline" for="importProject" style="margin:0">Import backup</label><input id="importProject" type="file" accept=".json,application/json" style="display:none"></div></section>
-<section class="panel"><div class="fields">
-<div><label>Project title</label><input id="projectTitle" placeholder="e.g. Building exterior inspection" maxlength="150"></div>
-<div><label>Client / venue (Reports client directory)</label><input id="client" list="clientList" placeholder="Select or enter a client"><datalist id="clientList"></datalist></div>
-<div><label>Site / location</label><input id="site" placeholder="Project address"></div>
-<div><label>Service / report type</label><select id="service"></select></div>
-<div><label>Project status</label><select id="projectStatus"><option value="current">Current</option><option value="completed">Completed</option></select></div>
-</div></section>
 <div class="project-inside">
 <nav class="inside-nav no-print" aria-label="Project sections">
  <strong id="insideProjectLabel">PROJECT</strong>
  <button class="inside-nav-btn active" data-section="plans">▧ &nbsp;Plans <span id="navPlanCount">0</span></button>
  <button class="inside-nav-btn" data-section="tasks">☷ &nbsp;Tasks <span id="navTaskCount">0</span></button>
- <button class="inside-nav-btn" data-section="details">▤ &nbsp;Project details</button>
  <div class="inside-nav-note">Select a plan to place pins, attach photos and mark work areas.</div>
+ <div class="inside-nav-bottom"><button class="inside-nav-btn inside-settings-btn" data-section="settings" title="Project settings" aria-label="Project settings">⚙ &nbsp;Settings</button></div>
 </nav>
 <div class="inside-main">
 <section id="plansLibrary" class="inside-section">
@@ -294,7 +305,31 @@ body.task-modal-open{overflow:hidden}
  <p class="muted" id="planEmpty"></p>
 </section>
 <section id="projectTasksView" class="inside-section hidden"><h2>All tasks</h2><p>Tasks across every uploaded plan. Open any task to jump to its drawing.</p><div id="allTasksList"></div></section>
-<section id="projectDetailsView" class="inside-section hidden"><h2>Project details</h2><p>Change the project title, client, site and service type in the fields above. This trial keeps its records on your device.</p></section>
+<section id="projectSettingsView" class="inside-section hidden">
+ <div class="settings-heading"><div><div class="eyebrow">PROJECT MANAGEMENT</div><h2>Project settings</h2><p>Manage information about this project. Changes save automatically on this device.</p></div><button id="settingsBackPlans" class="btn outline" type="button">← Back to plans</button></div>
+ <div class="settings-card">
+  <div class="settings-card-title"><h3>Project information</h3><span>GENERAL</span></div>
+  <div class="settings-fields">
+   <div class="settings-field"><label for="projectTitle">Project name</label><input id="projectTitle" placeholder="e.g. Building exterior inspection" maxlength="150"></div>
+   <div class="settings-field"><label for="projectCode">Project code / reference</label><input id="projectCode" placeholder="Optional reference number" maxlength="120"></div>
+   <div class="settings-field settings-wide"><label for="client">Client / venue</label><input id="client" list="clientList" placeholder="Choose or enter a client"><datalist id="clientList"></datalist></div>
+   <div class="settings-field settings-wide"><label for="site">Address / site location</label><input id="site" placeholder="Project address"></div>
+   <div class="settings-field"><label for="service">Service / report type</label><select id="service"></select></div>
+   <div class="settings-field"><label for="projectStatus">Project status</label><select id="projectStatus"><option value="current">Current</option><option value="completed">Completed</option></select></div>
+   <div class="settings-field"><label for="projectTimezone">Timezone</label><select id="projectTimezone"><option value="Australia/Sydney">Australia/Sydney</option><option value="Australia/Brisbane">Australia/Brisbane</option><option value="Australia/Perth">Australia/Perth</option><option value="Australia/Adelaide">Australia/Adelaide</option><option value="Australia/Melbourne">Australia/Melbourne</option><option value="Australia/Hobart">Australia/Hobart</option><option value="UTC">UTC</option></select></div>
+   <div class="settings-field"><label for="projectMeasurement">Measurement units</label><select id="projectMeasurement"><option value="metric">Metric / SI</option><option value="imperial">Imperial</option></select></div>
+   <div class="settings-field"><label for="projectCurrency">Currency</label><select id="projectCurrency"><option value="AUD">AUD — Australian dollar</option><option value="USD">USD — US dollar</option><option value="NZD">NZD — New Zealand dollar</option></select></div>
+   <div class="settings-field"><label for="projectWorkDays">Working days</label><select id="projectWorkDays"><option value="all">All days</option><option value="weekdays">Monday to Friday</option><option value="sixdays">Monday to Saturday</option></select></div>
+   <div class="settings-field settings-wide"><label for="projectNotes">Internal project notes</label><textarea id="projectNotes" rows="4" placeholder="Site access, contacts, arrangements, other project information..."></textarea></div>
+  </div>
+ </div>
+ <div class="settings-card">
+  <div class="settings-card-title"><h3>Project records &amp; data</h3><span>TRIAL</span></div>
+  <p class="muted">Switch projects, import an existing trial backup or delete a trial project. Nothing is synced to Supabase yet.</p>
+  <div class="settings-record-actions"><div><label for="projectSelect">Saved projects</label><select id="projectSelect"></select></div><button id="deleteProject" type="button" class="btn danger">Delete project</button><label class="btn outline" for="importProject" style="cursor:pointer">Import backup</label><input id="importProject" type="file" accept=".json,application/json" style="display:none"></div>
+  <p class="muted" style="margin-top:14px">Export backups using the Export project button above. This trial does not configure permissions, notifications or email delivery.</p>
+ </div>
+</section>
 <div id="planEditor" class="hidden">
 <div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><div class="actions"><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
