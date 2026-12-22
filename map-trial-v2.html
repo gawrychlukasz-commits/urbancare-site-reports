@@ -239,6 +239,17 @@ width:38px!important;height:38px!important;min-width:38px!important;min-height:3
 body.task-modal-open{overflow:hidden}
 @media(max-width:750px){.task-modal-window{height:95dvh}.task-modal-columns{grid-template-columns:1fr;overflow-y:auto}.task-modal-main,.task-modal-attributes{overflow:visible}.task-modal-attributes{border-left:0;border-top:1px solid #ddd}.task-modal-section{padding:18px}.task-modal-name{padding:17px}}
 @media print{.task-modal{display:none!important}}
+
+.task-attach-wrap{position:relative}
+.task-attach-menu{position:absolute;right:0;top:100%;width:192px;background:#fff;border:1px solid #555;border-radius:10px;padding:5px;box-shadow:0 8px 28px #0002;z-index:15}
+.task-attach-menu label,.task-attach-menu button{font:inherit;font-size:13px;display:block;color:#111;background:#fff;text-align:left;width:100%;padding:10px 12px;margin:0;border:0;border-radius:6px;cursor:pointer;text-decoration:none}
+.task-attach-menu label:hover,.task-attach-menu button:hover{background:#efffc4}
+.task-upload-note{font-size:12px;color:#666;margin:0 0 16px}
+.activity-entry video{display:block;max-width:100%;width:min(100%,430px);max-height:350px;background:#111;border-radius:7px;margin-top:9px}
+.activity-entry .attachment-link{display:inline-flex;align-items:center;gap:7px;color:#1f4230;font-size:13px;word-break:break-word;border-bottom:1px solid #a8bfae;margin-top:8px;text-decoration:none;padding:5px 2px}
+.activity-entry .attachment-link:hover{border-bottom-color:#111}
+.activity-entry .entry-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.activity-entry .entry-remove{background:none;border:0;color:#9d2525;cursor:pointer;font-size:12px}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -334,9 +345,19 @@ body.task-modal-open{overflow:hidden}
    <div class="task-modal-main">
     <div class="task-modal-name"><span class="task-modal-pin">◆</span><div><small id="modalLocation"></small><h2 id="modalTitle">Task</h2></div></div>
     <section class="task-modal-section"><div class="task-section-title"><h3>Checklist</h3><button class="task-inline-button" id="addChecklistItem" type="button">+ New item</button></div><div id="modalChecklist"></div></section>
-    <section class="task-modal-section"><div class="task-section-title"><h3>Activity & photos</h3><label class="task-inline-button" for="activityPhotoInput">+ Add photos</label><input id="activityPhotoInput" type="file" accept="image/*" multiple hidden></div>
+    <section class="task-modal-section"><div class="task-section-title"><h3>Activity & attachments</h3><div class="task-attach-wrap"><button type="button" class="task-inline-button" id="taskAttachMenuButton" aria-expanded="false" aria-controls="taskAttachMenu">+ Add attachment ▾</button>
+<div id="taskAttachMenu" class="task-attach-menu hidden">
+<label for="activityPhotoInput">📷 Photos</label>
+<label for="activityVideoInput">▣ Video</label>
+<label for="activityFileInput">▤ File / PDF</label>
+<button type="button" id="taskAddLink">↗ Website link</button>
+</div></div>
+<input id="activityPhotoInput" type="file" accept="image/*" multiple hidden>
+<input id="activityVideoInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm" multiple hidden>
+<input id="activityFileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip,.png,.jpg,.jpeg,application/pdf,text/plain" multiple hidden></div>
+<p class="task-upload-note">Trial attachments are saved on this device, not to the cloud. Videos and files: 8 MB maximum each; export a project backup to preserve them.</p>
      <div id="modalActivity" class="activity-feed"></div>
-     <div class="activity-compose"><textarea id="activityMessage" placeholder="Add an observation, progress update or site note…"></textarea><button class="btn" id="postActivity" type="button">Add note</button></div>
+     <div class="activity-compose"><textarea id="activityMessage" maxlength="5000" placeholder="Write a comment, observation or progress update…"></textarea><button class="btn" id="postActivity" type="button">Post comment</button></div>
     </section>
    </div>
    <div class="task-modal-attributes"><h3>Task attributes</h3>
@@ -577,10 +598,21 @@ function renderModalExtras(){
  activities.sort((a,b)=>a.created-b.created);
  for(const entry of activities){
   const row=document.createElement('article');row.className='activity-entry';
-  const header=document.createElement('header');header.textContent=new Date(entry.created||Date.now()).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'});
-  row.append(header);
+  const top=document.createElement('div');top.className='entry-top';
+  const header=document.createElement('header');header.textContent=new Date(entry.created||Date.now()).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'})+' · '+(entry.type==='note'?'Comment':entry.type==='video'?'Video':entry.type==='file'?'File':entry.type==='link'?'Link':'Photo');
+  top.append(header);
+  if(entry.id!=='legacy'){
+   const remove=document.createElement('button');remove.type='button';remove.className='entry-remove';remove.textContent='Remove';
+   remove.setAttribute('aria-label','Remove this activity attachment or comment');
+   remove.onclick=()=>{if(!confirm('Remove this activity entry?'))return;t.activity=(t.activity||[]).filter(a=>a.id!==entry.id);renderModalExtras();scheduleSave()};
+   top.append(remove);
+  }
+  row.append(top);
   if(entry.text){const p=document.createElement('p');p.textContent=entry.text;row.append(p)}
-  if(entry.image){const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';row.append(img)}
+  if(entry.image){const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';img.loading='lazy';row.append(img)}
+  if(entry.type==='video'&&entry.fileData){const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src=entry.fileData;row.append(video)}
+  if(entry.type==='file'&&entry.fileData){const a=document.createElement('a');a.className='attachment-link';a.href=entry.fileData;a.download=entry.fileName||'attachment';a.textContent='↓ Open / download '+(entry.fileName||'attached file');row.append(a)}
+  if(entry.type==='link'&&/^https?:\/\//i.test(entry.url||'')){const a=document.createElement('a');a.className='attachment-link';a.href=entry.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='↗ '+entry.url;row.append(a)}
   feed.append(row);
  }
  if(!activities.length){const p=document.createElement('p');p.className='muted';p.textContent='No activity yet. Add a note or photos below.';feed.append(p)}
@@ -605,6 +637,57 @@ $('activityPhotoInput').onchange=async e=>{
  }
  renderModalExtras();scheduleSave();
 };
+
+
+const MAX_TASK_ATTACHMENT=8*1024*1024;
+function readAttachment(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(new Error('Unable to read attachment'));
+  reader.readAsDataURL(file);
+ });
+}
+function closeAttachMenu(){$('taskAttachMenu').classList.add('hidden');$('taskAttachMenuButton').setAttribute('aria-expanded','false')}
+$('taskAttachMenuButton').onclick=()=>{
+ const visible=$('taskAttachMenu').classList.toggle('hidden')===false;
+ $('taskAttachMenuButton').setAttribute('aria-expanded',String(visible));
+};
+document.addEventListener('click',e=>{if(!e.target.closest('.task-attach-wrap'))closeAttachMenu()});
+$('taskAddLink').onclick=()=>{
+ const t=selectedTask();closeAttachMenu();if(!t)return;
+ const raw=prompt('Paste a website URL (https://...)');if(raw===null)return;
+ const url=raw.trim();
+ if(!/^https?:\/\/[^\\s]+$/i.test(url)||url.length>2048)return alert('Enter a valid http:// or https:// URL.');
+ const text=prompt('Optional link description:','')||'';
+ (t.activity||(t.activity=[])).push({id:uuid(),type:'link',url,text:text.trim().slice(0,300),created:Date.now()});
+ renderModalExtras();scheduleSave();
+};
+async function addLocalAttachments(inputId,type){
+ const input=$(inputId);
+ const files=Array.from(input.files||[]);
+ input.value='';closeAttachMenu();
+ const task=selectedTask();if(!task||!files.length)return;
+ const taskId=task.id;
+ for(const file of files){
+  try{
+   if(type==='video'&&!/^video\/(mp4|webm|quicktime)$/i.test(file.type)&&!/\.(mov|mp4|webm)$/i.test(file.name))throw Error('Unsupported video type');
+   if(type==='file'&&!/\.(pdf|docx?|xlsx?|txt|csv|zip|png|jpe?g)$/i.test(file.name))throw Error('File type not supported in this trial');
+   if(file.size>MAX_TASK_ATTACHMENT)throw Error('Maximum file size is 8 MB. Larger videos require cloud storage, which is not connected yet.');
+   const fileData=await readAttachment(file);
+   const active=project.tasks.find(x=>x.id===taskId);if(!active)break;
+   (active.activity||(active.activity=[])).push({id:uuid(),type,fileName:file.name,fileData,created:Date.now()});
+   await save(); // Report browser quota failures while file is still present and can be removed.
+   if($('status').textContent.startsWith('Save failed')){
+    active.activity.pop();await save();
+    throw Error('Browser storage is full. Attachment was not saved; try a smaller file.');
+   }
+  }catch(err){alert('Could not attach '+file.name+': '+err.message)}
+ }
+ if(selected===taskId&&taskModalOpen)renderModalExtras();
+}
+$('activityVideoInput').onchange=()=>addLocalAttachments('activityVideoInput','video');
+$('activityFileInput').onchange=()=>addLocalAttachments('activityFileInput','file');
 
 function editTask(key,value){const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
 for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
