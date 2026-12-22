@@ -214,7 +214,7 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 const $=id=>document.getElementById(id);
 const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel cage, frames and mesh","Artificial turf and silica sand","Court surrounds and access ways","Surface coatings and corrosion","Drainage and general condition"],"Pressure & Surface Cleaning":["Driveways and concrete surfaces","Paving, tiles and pathways","Stains, algae and organic growth","Surface deterioration and loose materials","Drainage and water runoff","Access, nearby finishes and protection"],"Strata & Common Area Maintenance":["Shared walkways and entrances","Building surrounds and external walls","Car parks and hard surfaces","Common-area glazing","Drainage and visible staining","General upkeep and access requirements"],"Exterior Glass & Façade Cleaning":["Glass contamination and general condition","Frames, seals and visible damage","Mineral deposits and water staining","Façade surfaces and cladding","Access and working height","Areas requiring specialist assessment"],"Protective Coatings & Surface Care":["Existing coating condition","Visible corrosion or deterioration","Surface contamination and preparation","Substrate and surrounding materials","Access and environmental conditions","Maintenance or recoating recommendations"],"General Exterior Property Care":["Roof and awning surfaces (visible areas)","External walls and structures","Decking, timber and outdoor features","Entrances and pedestrian areas","Outdoor furniture and fixtures","General cleaning and maintenance needs"]};
 for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
-let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer;
+let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer,openedPlanId=null,folderChoice='all',planView='grid';
 const key='urbancare-map-tasks-trial-v1';
 function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
 function message(text){$('status').textContent=text}
@@ -222,17 +222,152 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(k
 function dbAll(){return new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 function dbPut(p){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').put(p);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function dbDelete(id){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
-function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],projectStatus:'current',favorite:false,created:Date.now(),updated:Date.now()}}
+function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],projectStatus:'current',favorite:false,created:Date.now(),updated:Date.now()}}
 async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.updated);const pick=$('projectSelect');const prior=project?.id;pick.replaceChildren(...all.map(p=>new Option((p.title||'Untitled')+' · '+(p.client||'No client'),p.id)));if(prior&&all.some(p=>p.id===prior))pick.value=prior;renderProjectCards()}
 function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
 function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
-function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value}
+function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value;syncOpenedPlan()}
 function scheduleSave(){clearTimeout(saveTimer);message('Unsaved changes…');saveTimer=setTimeout(save,450)}
 async function save(){if(!project)return;collect();project.updated=Date.now();try{await dbPut(project);message('Saved on this device ✓');await reloadProjects()}catch(e){message('Save failed — storage may be full: '+e.message)}}
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
-async function choose(id){clearTimeout(saveTimer);if(project)await save();project=all.find(p=>p.id===id)||blankProject();selected=null;zoom=1;$('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;$('projectStatus').value=project.projectStatus||'current';showWorkspace();render()}
+async function choose(id){
+ clearTimeout(saveTimer);if(project)await save();
+ project=all.find(p=>p.id===id)||blankProject();migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
+ $('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;
+ $('projectStatus').value=project.projectStatus||'current';showWorkspace();showProjectSection('plans');renderPlanLibrary();
+}
+
+function migratePlans(p){
+ if(!Array.isArray(p.plans))p.plans=[];
+ if(!Array.isArray(p.folders))p.folders=[];
+ if(!p.plans.length&&(p.image||(p.tasks||[]).length||(p.marks||[]).length)){
+  p.plans.push({id:uuid(),name:'Original site image',folderId:null,image:p.image||'',tasks:p.tasks||[],marks:p.marks||[]});
+ }
+ for(const x of p.plans){x.id=x.id||uuid();x.name=x.name||'Untitled plan';x.tasks=x.tasks||[];x.marks=x.marks||[];x.folderId=x.folderId||null}
+}
+function syncOpenedPlan(){
+ if(!project||!openedPlanId)return;
+ const plan=project.plans.find(p=>p.id===openedPlanId);
+ if(plan){plan.image=project.image||'';plan.tasks=project.tasks||[];plan.marks=project.marks||[]}
+}
+function planTaskCount(){return(project.plans||[]).reduce((sum,p)=>sum+(p.tasks?.length||0),0)}
+function renderPlanLibrary(){
+ if(!project)return;
+ migratePlans(project);
+ $('navPlanCount').textContent=project.plans.length;$('navTaskCount').textContent=planTaskCount();
+ const folders=$('planFolderFilter');const prior=folders.value;
+ folders.replaceChildren(new Option('All folders','all'),new Option('Unfiled plans','none'),...project.folders.map(f=>new Option(f.name,f.id)));
+ if([...folders.options].some(o=>o.value===folderChoice))folders.value=folderChoice;else folderChoice=folders.value='all';
+ $('folderTrail').textContent=folderChoice==='all'?'All plans':folderChoice==='none'?'Unfiled plans':(project.folders.find(f=>f.id===folderChoice)?.name||'Plans');
+ const q=$('planSearch').value.trim().toLowerCase();
+ const target=$('planCards');target.replaceChildren();target.classList.toggle('list-mode',planView==='list');
+ const foldersShown=folderChoice==='all'&&!q?project.folders:[];
+ for(const folder of foldersShown){
+  const card=document.createElement('button');card.type='button';card.className='plan-card folder-card';
+  const thumb=document.createElement('div');thumb.className='plan-thumbnail';thumb.textContent='▱';
+  const details=document.createElement('div');details.className='plan-card-info';const title=document.createElement('span');title.textContent='📁 '+folder.name;
+  const qty=document.createElement('small');qty.textContent=project.plans.filter(p=>p.folderId===folder.id).length+' plans';
+  details.append(title,qty);card.append(thumb,details);card.onclick=()=>{folderChoice=folder.id;renderPlanLibrary()};target.append(card);
+ }
+ const plans=project.plans.filter(p=>(folderChoice==='all'||(folderChoice==='none'?!p.folderId:p.folderId===folderChoice))&&p.name.toLowerCase().includes(q));
+ for(const plan of plans){
+  const card=document.createElement('button');card.type='button';card.className='plan-card';
+  const thumb=document.createElement('div');thumb.className='plan-thumbnail';
+  if(plan.image){const img=document.createElement('img');img.src=plan.image;img.alt='Preview of '+plan.name;thumb.append(img)}
+  else thumb.textContent='No image';
+  const details=document.createElement('div');details.className='plan-card-info';
+  const name=document.createElement('span');name.textContent=plan.name;
+  const count=document.createElement('small');count.textContent=(plan.tasks?.length||0)+' pins';
+  details.append(name,count);card.append(thumb,details);
+  if(plan.tasks?.length){const bubble=document.createElement('span');bubble.className='plan-bubble';bubble.textContent=plan.tasks.length;card.append(bubble)}
+  card.onclick=()=>openPlan(plan.id);target.append(card);
+ }
+ $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':'No drawings in this folder yet. Choose New plan to upload an image.';
+}
+function showProjectSection(name){
+ openedPlanId=null;
+ $('planEditor').classList.add('hidden');
+ for(const part of ['plans','tasks','details'])$(''+({plans:'plansLibrary',tasks:'projectTasksView',details:'projectDetailsView'}[part])).classList.toggle('hidden',part!==name);
+ document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===name));
+ if(name==='plans')renderPlanLibrary();
+ if(name==='tasks')renderAllTasks();
+}
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
+ if(openedPlanId)await save();
+ showProjectSection(b.dataset.section);
+});
+async function openPlan(id){
+ if(openedPlanId)await save();
+ const plan=project.plans.find(p=>p.id===id);if(!plan)return;
+ openedPlanId=plan.id;
+ // Legacy editor fields are aliases to the selected plan; save() copies changes back.
+ project.image=plan.image||'';project.tasks=plan.tasks||[];project.marks=plan.marks||[];
+ selected=null;working=null;zoom=1;
+ $('openPlanName').textContent=plan.name;
+ for(const item of ['plansLibrary','projectTasksView','projectDetailsView'])$(item).classList.add('hidden');
+ $('planEditor').classList.remove('hidden');
+ render();
+ window.scrollTo({top:0,behavior:'instant'});
+}
+$('backToPlans').onclick=async()=>{await save();showProjectSection('plans')};
+$('newPlanButton').onclick=()=>$('newPlanUpload').click();
+$('newPlanUpload').onchange=async e=>{
+ const files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));if(!files.length)return;
+ try{
+  if(openedPlanId)await save();
+  let first=null;
+  for(const file of files){
+   const img=await resizeImage(file);
+   const name=(file.name.replace(/\.[^.]+$/,'').replace(/[_-]/g,' ').trim()||'New drawing').slice(0,100);
+   const plan={id:uuid(),name,folderId:['none','all'].includes(folderChoice)?null:folderChoice,image:img,tasks:[],marks:[]};
+   project.plans.push(plan);if(!first)first=plan.id;
+  }
+  await save();renderPlanLibrary();if(first)await openPlan(first);
+ }catch(err){alert('Could not add plan: '+err.message)}
+ e.target.value='';
+};
+$('newFolderButton').onclick=async()=>{
+ const name=prompt('Name your new folder (e.g. North elevation, Court 1, Defects):','');
+ if(!name?.trim())return;
+ if(project.folders.some(f=>f.name.toLowerCase()===name.trim().toLowerCase()))return alert('A folder with this name already exists.');
+ const folder={id:uuid(),name:name.trim().slice(0,90)};project.folders.push(folder);
+ folderChoice=folder.id;await save();renderPlanLibrary();
+};
+$('planSearch').oninput=renderPlanLibrary;
+$('planFolderFilter').onchange=e=>{folderChoice=e.target.value;renderPlanLibrary()};
+$('togglePlanView').onclick=()=>{planView=planView==='grid'?'list':'grid';$('togglePlanView').textContent=planView==='grid'?'☰ List':'▦ Grid';renderPlanLibrary()};
+$('renamePlan').onclick=async()=>{const plan=project.plans.find(p=>p.id===openedPlanId);if(!plan)return;const name=prompt('Rename plan',plan.name);if(!name?.trim())return;plan.name=name.trim().slice(0,100);$('openPlanName').textContent=plan.name;await save()};
+$('movePlan').onclick=async()=>{
+ const plan=project.plans.find(p=>p.id===openedPlanId);if(!plan)return;
+ const options=['Unfiled',...project.folders.map(f=>f.name)];
+ const value=prompt('Move plan to folder — enter exact folder name:\n'+options.join('\n'),options.find(n=>n===(project.folders.find(f=>f.id===plan.folderId)?.name||'Unfiled')));
+ if(value===null)return;
+ const folder=project.folders.find(f=>f.name.toLowerCase()===value.trim().toLowerCase());
+ if(value.trim().toLowerCase()!=='unfiled'&&!folder)return alert('Folder not found. Create the folder first.');
+ plan.folderId=folder?.id||null;await save();
+};
+$('removePlan').onclick=async()=>{
+ const plan=project.plans.find(p=>p.id===openedPlanId);if(!plan)return;
+ if(!confirm('Delete plan "'+plan.name+'" and all '+plan.tasks.length+' attached task(s)? This cannot be undone.'))return;
+ project.plans=project.plans.filter(p=>p.id!==plan.id);
+ openedPlanId=null;project.image='';project.tasks=[];project.marks=[];selected=null;
+ await save();showProjectSection('plans');
+};
+function renderAllTasks(){
+ const root=$('allTasksList');root.replaceChildren();
+ const tasks=project.plans.flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));
+ if(!tasks.length){root.textContent='No tasks yet. Open a drawing and add pins to create tasks.';return}
+ for(const {plan,t} of tasks){
+  const row=document.createElement('button');row.type='button';row.className='all-task-row';row.style.width='100%';
+  const text=document.createElement('span');text.textContent=t.number+'. '+(t.title||'New observation')+' · '+plan.name;
+  const status=document.createElement('span');status.className='muted';status.textContent=t.status;
+  row.append(text,status);row.onclick=async()=>{await openPlan(plan.id);selected=t.id;render()};root.append(row);
+ }
+}
+
 function categories(){const list=TYPES[project.service]||[];const select=$('taskCategory'),old=select.value;select.replaceChildren(new Option('General observation',''),...list.map(x=>new Option(x)));if(list.includes(old))select.value=old}
 function render(){
+ if(!project)return;
  $('baseImage').src=project.image||'';$('stage').style.display=project.image?'block':'none';$('emptyImage').style.display=project.image?'none':'block';
  $('zoomLabel').textContent=Math.round(zoom*100)+'%';$('stage').style.width=(zoom*100)+'%';
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
@@ -276,7 +411,7 @@ $('newProject').onclick=async()=>{if(project)await save();project=blankProject()
 $('homeNewProject').onclick=()=> $('newProject').click();
 $('backToProjects').onclick=async()=>{if(project)await save();showHome()};
 function showHome(){$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
-function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');window.scrollTo({top:0,behavior:'instant'})}
+function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27);window.scrollTo({top:0,behavior:'instant'})}
 function renderProjectCards(){
  const root=$('projectCards');if(!root)return;
  const search=$('homeSearch').value.trim().toLowerCase(),filter=$('homeStatus').value,sort=$('homeSort').value;
@@ -291,7 +426,7 @@ function renderProjectCards(){
   const meta=document.createElement('div');meta.className='sub';meta.textContent=p.service||'No service selected';card.append(meta);
   const foot=document.createElement('div');foot.className='foot';
   const status=document.createElement('span');status.className='status'+(p.projectStatus==='completed'?' completed':'');status.textContent=p.projectStatus==='completed'?'Completed':'Current';
-  const stats=document.createElement('span');stats.className='taskstats';stats.textContent=(p.tasks?.length||0)+' tasks · '+(p.tasks?.filter(t=>t.status==='done').length||0)+' done';foot.append(status,stats);card.append(foot);
+  const stats=document.createElement('span');stats.className='taskstats';const count=(p.plans?.length?p.plans.reduce((n,x)=>n+(x.tasks?.length||0),0):p.tasks?.length||0);stats.textContent=(p.plans?.length||0)+' plans · '+count+' tasks';foot.append(status,stats);card.append(foot);
   const fav=document.createElement('button');fav.type='button';fav.className='favorite'+(p.favorite?' on':'');fav.textContent=p.favorite?'★':'☆';fav.title=p.favorite?'Remove favourite':'Add favourite';fav.setAttribute('aria-label',fav.title);
   fav.onclick=async event=>{event.stopPropagation();p.favorite=!p.favorite;await dbPut(p);renderProjectCards()};card.append(fav);
   card.onclick=()=>choose(p.id);
