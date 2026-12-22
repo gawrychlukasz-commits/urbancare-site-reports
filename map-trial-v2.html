@@ -269,6 +269,34 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 @media(max-width:1100px){.inside-nav{display:flex!important;flex-direction:row!important;align-items:center!important;min-height:0!important}.inside-nav-bottom{margin:0 0 0 auto;border:0;padding:0}.inside-nav-bottom .inside-settings-btn{width:auto}}
 @media(max-width:650px){.settings-fields{grid-template-columns:1fr;padding:17px;gap:14px}.settings-field.settings-wide{grid-column:auto}.settings-heading{flex-wrap:wrap}.inside-nav-bottom{margin-left:0}}
 @media print{#projectSettingsView,.inside-nav-bottom{display:none!important}}
+
+/* Fixed Fieldwire-style task activity composer */
+.task-modal-main{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
+.task-modal-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.task-modal-main .task-activity-section{min-height:160px}
+.task-modal-main .activity-feed{display:flex;flex-direction:column;gap:0}
+.task-modal-main .activity-entry{padding:17px 0;border-bottom:1px solid #ddd}
+.task-modal-main .activity-entry img{display:block;margin:10px 0;max-width:min(100%,480px);max-height:390px}
+.task-docked-composer{flex:0 0 auto;position:relative;background:#fff;border-top:1px solid #ccc;padding:12px 18px;z-index:20;box-shadow:0 -3px 12px #0000000a}
+.task-docked-composer .activity-compose{margin:0;display:flex;gap:9px;align-items:flex-end}
+.task-docked-composer .activity-compose textarea{flex:1;min-width:0;min-height:44px;height:44px;max-height:125px;resize:vertical;font-size:14px}
+.task-docked-composer .activity-compose button{min-height:44px;align-self:flex-end;white-space:nowrap}
+.task-docked-composer .task-attach-wrap{position:relative;flex:0 0 44px}
+.task-docked-composer .task-attach-wrap #taskAttachMenuButton{display:grid;place-items:center;border:1px solid #111;background:#fff;color:#111;width:44px;height:44px;border-radius:9px;font-size:27px;line-height:1;text-decoration:none;padding:0}
+.task-docked-composer .task-attach-wrap #taskAttachMenuButton:hover{background:#d8ff00}
+.task-docked-composer .task-attach-menu{position:absolute;left:0;right:auto;top:auto;bottom:calc(100% + 9px);width:190px}
+.task-docked-composer .activity-compose{flex:1;display:flex;min-width:0}
+.task-composer-row{display:flex;gap:8px;align-items:flex-end}
+.task-modal-main .task-upload-note{display:none}
+.task-composer-notice{color:#888;font-size:10px;margin-top:7px;padding-left:52px}
+@media(max-width:750px){
+ .task-modal-columns{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+ .task-modal-main{min-height:250px;flex:1 1 67%;overflow:hidden!important}
+ .task-modal-scroll{overflow-y:auto!important}
+ .task-modal-attributes{flex:1 1 33%;min-height:150px;overflow-y:auto!important}
+ .task-docked-composer{padding:8px}
+ .task-composer-notice{font-size:9px;padding-left:0}
+}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -406,6 +434,35 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+
+// Move the existing attachment controls and comment form into a docked bottom bar.
+// Their IDs and event handlers are unchanged, preserving previously saved task activity.
+(function setupTaskActivityDock(){
+ const main=document.querySelector('#taskModal .task-modal-main');
+ const activity=document.querySelector('#taskModal .task-activity-section')||$('modalActivity')?.closest('.task-modal-section');
+ if(!main||!activity)return;
+ const scroll=document.createElement('div');scroll.className='task-modal-scroll';scroll.id='taskModalScroll';
+ while(main.firstChild)scroll.appendChild(main.firstChild);
+ main.appendChild(scroll);
+ const composer=document.createElement('div');composer.className='task-docked-composer';
+ const row=document.createElement('div');row.className='task-composer-row';
+ const attachment=activity.querySelector('.task-attach-wrap');
+ const form=activity.querySelector('.activity-compose');
+ if(attachment&&form){
+  row.append(attachment,form);
+  for(const id of ['activityPhotoInput','activityVideoInput','activityFileInput']){
+   const file=$(id);if(file)composer.append(file);
+  }
+  composer.append(row);
+  const note=document.createElement('div');note.className='task-composer-notice';
+  note.textContent='Trial storage is local to this device · Video and files up to 8 MB · Export project backups';
+  composer.append(note);main.append(composer);
+  $('taskAttachMenuButton').textContent='+';
+  $('taskAttachMenuButton').setAttribute('aria-label','Attach photos, video, files or links');
+  $('taskAttachMenuButton').title='Attach photos, video, files or links';
+ }
+})();
+
 const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel cage, frames and mesh","Artificial turf and silica sand","Court surrounds and access ways","Surface coatings and corrosion","Drainage and general condition"],"Pressure & Surface Cleaning":["Driveways and concrete surfaces","Paving, tiles and pathways","Stains, algae and organic growth","Surface deterioration and loose materials","Drainage and water runoff","Access, nearby finishes and protection"],"Strata & Common Area Maintenance":["Shared walkways and entrances","Building surrounds and external walls","Car parks and hard surfaces","Common-area glazing","Drainage and visible staining","General upkeep and access requirements"],"Exterior Glass & Façade Cleaning":["Glass contamination and general condition","Frames, seals and visible damage","Mineral deposits and water staining","Façade surfaces and cladding","Access and working height","Areas requiring specialist assessment"],"Protective Coatings & Surface Care":["Existing coating condition","Visible corrosion or deterioration","Surface contamination and preparation","Substrate and surrounding materials","Access and environmental conditions","Maintenance or recoating recommendations"],"General Exterior Property Care":["Roof and awning surfaces (visible areas)","External walls and structures","Decking, timber and outdoor features","Entrances and pedestrian areas","Outdoor furniture and fixtures","General cleaning and maintenance needs"]};
 for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
 let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer,openedPlanId=null,folderChoice='all',planView='grid';
@@ -677,6 +734,7 @@ $('postActivity').onclick=()=>{
  const t=selectedTask(),text=$('activityMessage').value.trim();if(!t||!text)return;
  (t.activity||(t.activity=[])).push({id:uuid(),type:'note',text,created:Date.now()});$('activityMessage').value='';
  renderModalExtras();scheduleSave();
+ requestAnimationFrame(()=>{const pane=$('taskModalScroll');if(pane)pane.scrollTop=pane.scrollHeight;});
 };
 $('activityPhotoInput').onchange=async e=>{
  const task=selectedTask();if(!task)return;
