@@ -297,6 +297,26 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
  .task-docked-composer{padding:8px}
  .task-composer-notice{font-size:9px;padding-left:0}
 }
+.nav-caption{color:#aaa;font-size:10px;font-weight:700;letter-spacing:.12em;padding:12px 10px}
+.library-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin:8px 0 20px;padding-bottom:15px;border-bottom:1px solid #ddd}
+.library-heading h2{margin:0;font-size:27px;font-weight:450}.library-heading p{margin:4px 0 0;font-size:13px}
+.library-heading .btn{cursor:pointer}.library-search{max-width:430px;margin:0 0 20px}
+.asset-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.asset-card{border:1px solid #ddd;border-radius:9px;overflow:hidden;background:#fff;min-width:0}
+.asset-card>img{width:100%;aspect-ratio:4/3;object-fit:cover;cursor:pointer;display:block;background:#eee}
+.asset-card-info{padding:12px;display:grid;gap:5px}.asset-card-info strong{overflow-wrap:anywhere;font-size:13px}
+.asset-card-info small,.asset-name small{color:#666;font-size:11px}
+.asset-list{display:grid;gap:10px}.asset-row{display:flex;gap:12px;justify-content:space-between;align-items:center;background:#fff;border:1px solid #ddd;border-radius:9px;padding:15px}
+.asset-name{flex:1;min-width:0}.asset-name strong{display:block;overflow-wrap:anywhere;font-size:14px}
+.asset-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.asset-actions button,.asset-actions a{background:#fff;border:1px solid #999;border-radius:20px;padding:6px 12px;color:#111;text-decoration:none;font-size:11px;cursor:pointer}
+.asset-actions button:hover,.asset-actions a:hover{background:#d8ff00;border-color:#111}
+.asset-actions .delete-asset{color:#a22;border-color:#c88}
+.asset-placeholder{grid-column:1/-1;border:1px dashed #bbb;border-radius:8px;text-align:center;padding:35px 15px;color:#777}
+.form-row{display:grid;gap:9px;align-items:stretch}
+.form-row label{display:flex;gap:9px;align-items:center}.form-row label input{width:18px;min-height:18px;height:18px;flex:0 0 18px}
+@media(max-width:1050px){.asset-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.asset-gallery{grid-template-columns:1fr}.asset-row{flex-wrap:wrap}.nav-caption{display:none}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -316,8 +336,13 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <div class="project-inside">
 <nav class="inside-nav no-print" aria-label="Project sections">
  <strong id="insideProjectLabel">PROJECT</strong>
- <button class="inside-nav-btn active" data-section="plans">▧ &nbsp;Plans <span id="navPlanCount">0</span></button>
- <button class="inside-nav-btn" data-section="tasks">☷ &nbsp;Tasks <span id="navTaskCount">0</span></button>
+ <div class="nav-caption">FIELD MANAGEMENT</div>
+<button class="inside-nav-btn active" data-section="plans">▧ &nbsp;Plans <span id="navPlanCount">0</span></button>
+<button class="inside-nav-btn" data-section="specs">▤ &nbsp;Specifications <span id="navSpecCount">0</span></button>
+<button class="inside-nav-btn" data-section="tasks">☷ &nbsp;Tasks <span id="navTaskCount">0</span></button>
+<button class="inside-nav-btn" data-section="photos">▣ &nbsp;Photos <span id="navPhotoCount">0</span></button>
+<button class="inside-nav-btn" data-section="files">♧ &nbsp;Files <span id="navFileCount">0</span></button>
+<button class="inside-nav-btn" data-section="forms">▤ &nbsp;Forms <span id="navFormCount">0</span></button>
  <div class="inside-nav-note">Select a plan to place pins, attach photos and mark work areas.</div>
  <div class="inside-nav-bottom"><button class="inside-nav-btn inside-settings-btn" data-section="settings" title="Project settings" aria-label="Project settings">⚙ &nbsp;Settings</button></div>
 </nav>
@@ -333,6 +358,10 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
  <p class="muted" id="planEmpty"></p>
 </section>
 <section id="projectTasksView" class="inside-section hidden"><h2>All tasks</h2><p>Tasks across every uploaded plan. Open any task to jump to its drawing.</p><div id="allTasksList"></div></section>
+<section id="projectPhotosView" class="inside-section hidden"><div class="library-heading"><div><h2>Photos</h2><p>All project photos, including photos from task activities.</p></div><label class="btn" for="projectPhotoUpload">+ Upload photos</label><input id="projectPhotoUpload" type="file" accept="image/*" multiple hidden></div><input id="photoSearch" type="search" placeholder="Search photos or tasks…" aria-label="Search photos" class="library-search"><div id="projectPhotoGallery" class="asset-gallery"></div></section>
+<section id="projectFilesView" class="inside-section hidden"><div class="library-heading"><div><h2>Files</h2><p>Uploaded documents and files attached to individual tasks.</p></div><label class="btn" for="projectFileUpload">+ Upload files</label><input id="projectFileUpload" type="file" multiple hidden></div><input id="fileSearch" type="search" placeholder="Search files…" aria-label="Search files" class="library-search"><div id="projectFileList" class="asset-list"></div></section>
+<section id="projectSpecsView" class="inside-section hidden"><div class="library-heading"><div><h2>Specifications</h2><p>Technical documents and reference files for this project.</p></div><label class="btn" for="projectSpecUpload">+ Upload specification</label><input id="projectSpecUpload" type="file" multiple hidden></div><div id="projectSpecList" class="asset-list"></div></section>
+<section id="projectFormsView" class="inside-section hidden"><div class="library-heading"><div><h2>Forms & checklists</h2><p>Project checklists and checklists linked to tasks.</p></div><button id="newProjectForm" type="button" class="btn">+ New checklist</button></div><div id="projectFormList" class="asset-list"></div></section>
 <section id="projectSettingsView" class="inside-section hidden">
  <div class="settings-heading"><div><div class="eyebrow">PROJECT MANAGEMENT</div><h2>Project settings</h2><p>Manage information about this project. Changes save automatically on this device.</p></div><button id="settingsBackPlans" class="btn outline" type="button">← Back to plans</button></div>
  <div class="settings-card">
@@ -473,7 +502,7 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(k
 function dbAll(){return new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 function dbPut(p){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').put(p);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function dbDelete(id){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
-function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],projectStatus:'current',projectCode:'',projectTimezone:'Australia/Sydney',projectMeasurement:'metric',projectCurrency:'AUD',projectWorkDays:'all',projectNotes:'',favorite:false,created:Date.now(),updated:Date.now()}}
+function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],assets:[],forms:[],projectStatus:'current',projectCode:'',projectTimezone:'Australia/Sydney',projectMeasurement:'metric',projectCurrency:'AUD',projectWorkDays:'all',projectNotes:'',favorite:false,created:Date.now(),updated:Date.now()}}
 async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.updated);const pick=$('projectSelect');const prior=project?.id;pick.replaceChildren(...all.map(p=>new Option((p.title||'Untitled')+' · '+(p.client||'No client'),p.id)));if(prior&&all.some(p=>p.id===prior))pick.value=prior;renderProjectCards()}
 function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
 function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
@@ -491,6 +520,8 @@ async function choose(id){
 function migratePlans(p){
  if(!Array.isArray(p.plans))p.plans=[];
  if(!Array.isArray(p.folders))p.folders=[];
+ if(!Array.isArray(p.assets))p.assets=[];
+ if(!Array.isArray(p.forms))p.forms=[];
  if(!p.plans.length&&(p.image||(p.tasks||[]).length||(p.marks||[]).length)){
   p.plans.push({id:uuid(),name:'Original site image',folderId:null,image:p.image||'',tasks:p.tasks||[],marks:p.marks||[]});
  }
@@ -505,7 +536,7 @@ function planTaskCount(){return(project.plans||[]).reduce((sum,p)=>sum+(p.tasks?
 function renderPlanLibrary(){
  if(!project)return;
  migratePlans(project);
- $('navPlanCount').textContent=project.plans.length;$('navTaskCount').textContent=planTaskCount();
+ refreshProjectCounts();
  const folders=$('planFolderFilter');const prior=folders.value;
  folders.replaceChildren(new Option('All folders','all'),new Option('Unfiled plans','none'),...project.folders.map(f=>new Option(f.name,f.id)));
  if([...folders.options].some(o=>o.value===folderChoice))folders.value=folderChoice;else folderChoice=folders.value='all';
@@ -541,10 +572,12 @@ function showProjectSection(name){
  $('toggleTaskPanel').textContent='Hide tasks';$('toggleTaskPanel').setAttribute('aria-pressed','false');
  openedPlanId=null;
  $('planEditor').classList.add('hidden');
- for(const part of ['plans','tasks','settings'])$({plans:'plansLibrary',tasks:'projectTasksView',settings:'projectSettingsView'}[part]).classList.toggle('hidden',part!==name);
+ for(const part of ['plans','tasks','photos','files','specs','forms','settings'])$({plans:'plansLibrary',tasks:'projectTasksView',photos:'projectPhotosView',files:'projectFilesView',specs:'projectSpecsView',forms:'projectFormsView',settings:'projectSettingsView'}[part]).classList.toggle('hidden',part!==name);
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===name));
  if(name==='plans')renderPlanLibrary();
  if(name==='tasks')renderAllTasks();
+ if(['photos','files','specs','forms'].includes(name))renderProjectCollection(name);
+ refreshProjectCounts();
 }
 $('settingsBackPlans').onclick=async()=>{await save();showProjectSection('plans')};
 document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
@@ -563,7 +596,7 @@ async function openPlan(id){
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
  selected=null;working=null;zoom=1;
  $('openPlanName').textContent=plan.name||'Untitled plan';
- for(const item of ['plansLibrary','projectTasksView','projectSettingsView'])$(item)?.classList.add('hidden');
+ for(const item of ['plansLibrary','projectTasksView','projectPhotosView','projectFilesView','projectSpecsView','projectFormsView','projectSettingsView'])$(item)?.classList.add('hidden');
  editor.classList.remove('hidden');
  document.body.classList.add('plan-open');
  document.body.classList.remove('plan-focus','plan-tasks-hidden');
@@ -645,6 +678,115 @@ function renderAllTasks(){
   row.append(text,status);row.onclick=async()=>{await openPlan(plan.id);selected=t.id;render();openTaskModal()};root.append(row);
  }
 }
+
+
+function projectTaskLinks(){return(project?.plans||[]).flatMap(plan=>(plan.tasks||[]).map(task=>({plan,task})))}
+function projectAssets(){
+ const list=(project?.assets||[]).map(asset=>({asset,plan:null,task:null}));
+ for(const {plan,task} of projectTaskLinks()){
+  if(task.photo)list.push({plan,task,asset:{id:'legacy-'+task.id,kind:'photo',name:'Original task '+task.number+' photo',image:task.photo}});
+  for(const activity of task.activity||[]){
+   if(!['photo','video','file'].includes(activity.type))continue;
+   list.push({plan,task,asset:{id:activity.id,kind:activity.type,name:activity.fileName||activity.text||'Task '+task.number+' attachment',image:activity.image,fileData:activity.fileData}});
+  }
+ }
+ return list;
+}
+function refreshProjectCounts(){
+ if(!project)return;
+ const list=projectAssets(),links=projectTaskLinks();
+ const counts={navPlanCount:project.plans?.length||0,navTaskCount:links.length,navPhotoCount:list.filter(x=>x.asset.kind==='photo').length,
+ navFileCount:list.filter(x=>['file','video'].includes(x.asset.kind)).length,navSpecCount:list.filter(x=>x.asset.kind==='spec').length,
+ navFormCount:(project.forms?.length||0)+links.filter(x=>x.task.checklist?.length).length};
+ for(const [id,value] of Object.entries(counts))if($(id))$(id).textContent=value;
+}
+async function openLinkedTask(plan,task){
+ try{await openPlan(plan.id);selected=task.id;render();openTaskModal()}catch(error){alert('Unable to open linked task: '+error.message)}
+}
+function assetButtons(entry){
+ const root=document.createElement('div');root.className='asset-actions';
+ if(entry.task){
+  const b=document.createElement('button');b.type='button';b.textContent='Open task '+entry.task.number;
+  b.onclick=()=>openLinkedTask(entry.plan,entry.task);root.append(b);
+ }else{
+  const b=document.createElement('button');b.type='button';b.className='delete-asset';b.textContent='Remove';
+  b.onclick=async()=>{if(!confirm('Remove this project attachment?'))return;project.assets=project.assets.filter(x=>x.id!==entry.asset.id);await save();renderProjectCollection(entry.asset.kind==='photo'?'photos':entry.asset.kind==='spec'?'specs':'files')};
+  root.append(b);
+ }
+ const data=entry.asset.image||entry.asset.fileData;
+ if(data){const link=document.createElement('a');link.href=data;link.download=entry.asset.name||'URBANCARE_attachment';link.textContent='Download';root.append(link)}
+ return root;
+}
+function emptyLibrary(root,message){if(root.childElementCount)return;const p=document.createElement('div');p.className='asset-placeholder';p.textContent=message;root.append(p)}
+function renderProjectCollection(name){
+ if(!project)return;
+ if(name==='forms'){renderProjectForms();return}
+ const idx=projectAssets();
+ const filtered=idx.filter(({asset})=>name==='photos'?asset.kind==='photo':name==='specs'?asset.kind==='spec':['file','video'].includes(asset.kind));
+ const search=(name==='photos'?$('photoSearch').value:name==='files'?$('fileSearch').value:'').toLowerCase().trim();
+ const items=filtered.filter(({asset,plan,task})=>[asset.name,task?.title,plan?.name].join(' ').toLowerCase().includes(search));
+ const root=$(name==='photos'?'projectPhotoGallery':name==='specs'?'projectSpecList':'projectFileList');root.replaceChildren();
+ for(const entry of items){
+  if(name==='photos'){
+   const card=document.createElement('div');card.className='asset-card';
+   const img=document.createElement('img');img.src=entry.asset.image||entry.asset.fileData||'';img.alt=entry.asset.name||'Photo';img.loading='lazy';
+   img.onclick=()=>{if(entry.task)openLinkedTask(entry.plan,entry.task);else window.open(img.src,'_blank','noopener')};
+   const info=document.createElement('div');info.className='asset-card-info';
+   const title=document.createElement('strong');title.textContent=entry.asset.name||'Project photo';
+   const sub=document.createElement('small');sub.textContent=entry.task?'Task '+entry.task.number+' · '+entry.plan.name:'Project photo';
+   info.append(title,sub,assetButtons(entry));card.append(img,info);root.append(card);
+  }else{
+   const row=document.createElement('div');row.className='asset-row';
+   const info=document.createElement('div');info.className='asset-name';const title=document.createElement('strong');title.textContent=entry.asset.name||'File';
+   const sub=document.createElement('small');sub.textContent=entry.task?'Task '+entry.task.number+' · '+entry.plan.name:'Project library';
+   info.append(title,sub);row.append(info,assetButtons(entry));root.append(row);
+  }
+ }
+ emptyLibrary(root,name==='photos'?'No photos yet. Upload a photo or add one to any task.':'No files yet. Upload a file or add one to any task.');
+ refreshProjectCounts();
+}
+async function addLibraryFiles(id,kind){
+ const input=$(id),files=Array.from(input.files||[]);input.value='';if(!project)return;
+ for(const file of files){
+  try{
+   if(file.size>8*1024*1024)throw Error('8 MB per file maximum in this local trial');
+   if(kind==='photo'&&!file.type.startsWith('image/'))throw Error('Only image files are accepted here');
+   const contents=kind==='photo'?await resizeImage(file,1500):await readAttachment(file);
+   const asset={id:uuid(),name:file.name,kind,created:Date.now()};
+   if(kind==='photo')asset.image=contents;else asset.fileData=contents;
+   project.assets.push(asset);
+   try{await dbPut({...project,updated:Date.now()})}catch(e){project.assets.pop();throw Error('Browser storage full. Try a smaller file or export a backup')}
+  }catch(err){alert('Failed to add '+file.name+': '+err.message)}
+ }
+ await reloadProjects();renderProjectCollection(kind==='photo'?'photos':kind==='spec'?'specs':'files');
+}
+function renderProjectForms(){
+ const root=$('projectFormList');root.replaceChildren();
+ for(const form of project.forms||[]){
+  const row=document.createElement('div');row.className='asset-row form-row';
+  const top=document.createElement('div');top.className='asset-name';const strong=document.createElement('strong');strong.textContent=form.title;top.append(strong);
+  const actions=document.createElement('div');actions.className='asset-actions';
+  const add=document.createElement('button');add.textContent='+ Checklist item';add.onclick=()=>{const str=prompt('Checklist item:');if(!str?.trim())return;(form.items||(form.items=[])).push({id:uuid(),text:str.trim(),done:false});renderProjectForms();scheduleSave()};
+  const remove=document.createElement('button');remove.className='delete-asset';remove.textContent='Delete';remove.onclick=()=>{if(!confirm('Delete project checklist?'))return;project.forms=project.forms.filter(x=>x.id!==form.id);renderProjectForms();scheduleSave()};
+  actions.append(add,remove);top.append(actions);row.append(top);
+  for(const item of form.items||[]){const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=!!item.done;box.onchange=()=>{item.done=box.checked;scheduleSave()};const txt=document.createElement('span');txt.textContent=item.text;label.append(box,txt);row.append(label)}
+  root.append(row);
+ }
+ for(const {plan,task} of projectTaskLinks().filter(x=>x.task.checklist?.length)){
+  const row=document.createElement('div');row.className='asset-row';
+  const info=document.createElement('div');info.className='asset-name';const title=document.createElement('strong');title.textContent='Task '+task.number+' · '+task.title;
+  const sub=document.createElement('small');sub.textContent=plan.name+' · '+task.checklist.filter(x=>x.done).length+'/'+task.checklist.length+' completed';info.append(title,sub);
+  const b=document.createElement('button');b.className='btn outline';b.textContent='Open task';b.onclick=()=>openLinkedTask(plan,task);row.append(info,b);root.append(row);
+ }
+ emptyLibrary(root,'No forms or checklists. Create a checklist or add checklist items to a task.');
+ refreshProjectCounts();
+}
+$('projectPhotoUpload').onchange=()=>addLibraryFiles('projectPhotoUpload','photo');
+$('projectFileUpload').onchange=()=>addLibraryFiles('projectFileUpload','file');
+$('projectSpecUpload').onchange=()=>addLibraryFiles('projectSpecUpload','spec');
+$('photoSearch').oninput=()=>renderProjectCollection('photos');
+$('fileSearch').oninput=()=>renderProjectCollection('files');
+$('newProjectForm').onclick=()=>{if(!project)return;const title=prompt('Checklist name:');if(!title?.trim())return;project.forms.push({id:uuid(),title:title.trim().slice(0,140),items:[]});renderProjectForms();scheduleSave()};
 
 function categories(){const list=TYPES[project.service]||[];const select=$('taskCategory'),old=select.value;select.replaceChildren(new Option('General observation',''),...list.map(x=>new Option(x)));if(list.includes(old))select.value=old}
 function render(){
