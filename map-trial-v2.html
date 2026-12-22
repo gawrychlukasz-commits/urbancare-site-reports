@@ -196,6 +196,49 @@ body.plan-open .shell{padding-left:9px;padding-right:9px}
 display:grid!important;place-items:center!important;padding:0!important;
 width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;max-width:38px!important;max-height:38px!important;overflow:hidden!important}
 #planEditor #tools button.btn>span{font:400 21px/1 Arial,sans-serif!important;display:block!important}
+
+/* Task detail overlay: Fieldwire-style full task record, not sidebar form */
+.task-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vw,28px)}
+.task-modal-window{background:white;color:#111;width:min(1240px,100%);height:min(91vh,970px);display:flex;flex-direction:column;border:1px solid #bcbcbc;box-shadow:0 16px 65px #0004}
+.task-modal-top{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid #ddd;flex:0 0 auto;font-size:17px}
+.task-modal-close{font-size:30px;border:0;background:none;color:#222;line-height:1;width:36px;height:36px;cursor:pointer}
+.task-modal-columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);min-height:0;flex:1}
+.task-modal-main{overflow-y:auto;min-height:0;background:white}
+.task-modal-name{display:flex;align-items:center;gap:15px;padding:21px 25px;border-bottom:1px solid #ddd}
+.task-modal-name h2{font-size:25px;margin:2px 0;letter-spacing:-.035em}
+.task-modal-name small{color:#666;font-size:13px}
+.task-modal-pin{background:#d8ff00;border-radius:50%;padding:10px;font-size:17px;flex-shrink:0}
+.task-modal-section{padding:23px 26px;border-bottom:1px solid #ddd}
+.task-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.task-section-title h3{font-size:18px;font-weight:550;margin:0}
+.task-inline-button{background:none;border:0;padding:7px 3px;color:#333;font-size:13px;text-decoration:underline;cursor:pointer}
+.check-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
+.check-item input{width:18px;height:18px;min-height:18px;accent-color:#222;flex:0 0 18px}
+.check-item span{flex:1}
+.check-item.checked span{text-decoration:line-through;color:#888}
+.check-item button{border:0;background:none;color:#a22;cursor:pointer}
+.activity-feed{display:grid;gap:16px}
+.activity-entry{border-bottom:1px solid #eee;padding-bottom:14px}
+.activity-entry header{font-size:12px;color:#666;margin-bottom:8px}
+.activity-entry p{margin:0;color:#111;white-space:pre-wrap}
+.activity-entry img{max-width:min(100%,420px);max-height:310px;object-fit:contain;background:#f6f6f6;border:1px solid #ddd;border-radius:6px}
+.activity-compose{display:grid;gap:9px;margin-top:16px}
+.activity-compose textarea{min-height:80px}
+.activity-compose button{justify-self:start}
+.task-modal-attributes{background:#f5f6f6;border-left:1px solid #ddd;overflow-y:auto;padding:22px 22px 35px}
+.task-modal-attributes>h3{font-size:20px;color:#555;font-weight:400;padding-bottom:14px;border-bottom:1px solid #ddd}
+.task-modal-attributes #taskDetail{display:block!important;padding:0}
+.task-modal-attributes #taskEditor{border-top:0;margin:0;padding:0}
+.task-modal-attributes #editTaskHeading{display:none}
+.task-modal-attributes #taskEditor label{font-size:12px}
+.task-modal-attributes #taskEditor input,.task-modal-attributes #taskEditor select,.task-modal-attributes #taskEditor textarea{background:#fff}
+.task-plan-preview{border-top:1px solid #ddd;padding-top:18px;margin-top:18px}
+.task-mini-plan{position:relative;background:#fff;border:1px solid #ddd;display:grid;place-items:center;min-height:125px;max-height:310px;overflow:hidden}
+.task-mini-plan img{width:100%;max-height:310px;object-fit:contain}
+#modalPlanDot{position:absolute;color:#ff8c36;font-size:25px;text-shadow:0 1px 3px #fff}
+body.task-modal-open{overflow:hidden}
+@media(max-width:750px){.task-modal-window{height:95dvh}.task-modal-columns{grid-template-columns:1fr;overflow-y:auto}.task-modal-main,.task-modal-attributes{overflow:visible}.task-modal-attributes{border-left:0;border-top:1px solid #ddd}.task-modal-section{padding:18px}.task-modal-name{padding:17px}}
+@media print{.task-modal{display:none!important}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -283,6 +326,27 @@ width:38px!important;height:38px!important;min-width:38px!important;min-height:3
 </div>
 </div>
 </main>
+
+<div id="taskModal" class="task-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTaskHeading">
+ <div class="task-modal-window">
+  <div class="task-modal-top"><strong id="modalTaskHeading">Task</strong><button class="task-modal-close" id="closeTaskModal" type="button" aria-label="Close task window">×</button></div>
+  <div class="task-modal-columns">
+   <div class="task-modal-main">
+    <div class="task-modal-name"><span class="task-modal-pin">◆</span><div><small id="modalLocation"></small><h2 id="modalTitle">Task</h2></div></div>
+    <section class="task-modal-section"><div class="task-section-title"><h3>Checklist</h3><button class="task-inline-button" id="addChecklistItem" type="button">+ New item</button></div><div id="modalChecklist"></div></section>
+    <section class="task-modal-section"><div class="task-section-title"><h3>Activity & photos</h3><label class="task-inline-button" for="activityPhotoInput">+ Add photos</label><input id="activityPhotoInput" type="file" accept="image/*" multiple hidden></div>
+     <div id="modalActivity" class="activity-feed"></div>
+     <div class="activity-compose"><textarea id="activityMessage" placeholder="Add an observation, progress update or site note…"></textarea><button class="btn" id="postActivity" type="button">Add note</button></div>
+    </section>
+   </div>
+   <div class="task-modal-attributes"><h3>Task attributes</h3>
+     <div id="modalEditorSlot"></div>
+     <div class="task-plan-preview"><h3>Location on plan</h3><div class="task-mini-plan"><img id="modalPlanImage" alt="Plan location"><span id="modalPlanDot">●</span></div><p id="modalPlanName" class="muted"></p></div>
+   </div>
+  </div>
+ </div>
+</div>
+
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -449,7 +513,7 @@ function renderAllTasks(){
   const row=document.createElement('button');row.type='button';row.className='all-task-row';row.style.width='100%';
   const text=document.createElement('span');text.textContent=t.number+'. '+(t.title||'New observation')+' · '+plan.name;
   const status=document.createElement('span');status.className='muted';status.textContent=t.status;
-  row.append(text,status);row.onclick=async()=>{await openPlan(plan.id);selected=t.id;render()};root.append(row);
+  row.append(text,status);row.onclick=async()=>{await openPlan(plan.id);selected=t.id;render();openTaskModal()};root.append(row);
  }
 }
 
@@ -460,21 +524,96 @@ function render(){
  $('zoomLabel').textContent=Math.round(zoom*100)+'%';$('stage').style.width=(zoom*100)+'%';
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
 }
-function renderPins(){const layer=$('markerLayer');layer.replaceChildren();for(const task of project.tasks){const b=document.createElement('button');b.type='button';b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';b.title=task.number+' · '+task.title;b.setAttribute('aria-label','Open task '+task.number+' '+task.title);const span=document.createElement('span');span.textContent=task.number;b.append(span);b.onclick=e=>{e.stopPropagation();selected=task.id;renderPins();renderTasks();renderDetail()};layer.append(b)}}
-function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=t.status.replace('progress','In progress')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();renderDetail()};box.append(div)}}
+function renderPins(){const layer=$('markerLayer');layer.replaceChildren();for(const task of project.tasks){const b=document.createElement('button');b.type='button';b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';b.title=task.number+' · '+task.title;b.setAttribute('aria-label','Open task '+task.number+' '+task.title);const span=document.createElement('span');span.textContent=task.number;b.append(span);b.onclick=e=>{e.stopPropagation();selected=task.id;renderPins();renderTasks();openTaskModal()};layer.append(b)}}
+function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=t.status.replace('progress','In progress')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
 function renderDetail(){const t=project.tasks.find(t=>t.id===selected);$('taskDetail').classList.toggle('open',!!t);$('noTask').style.display=t?'none':'block';if(!t)return;
  $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
  const pic=$('taskPhotoPreview');pic.style.display=t.photo?'block':'none';if(t.photo)pic.src=t.photo;else pic.removeAttribute('src');
 }
 function selectedTask(){return project?.tasks.find(t=>t.id===selected)}
-function editTask(key,value){const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks()}}
+// Existing task editor is moved into the overlay. Sidebar remains a task index.
+$('modalEditorSlot').appendChild($('taskDetail'));
+$('noTask').textContent='Select a task or pin to open its detailed record.';
+let taskModalOpen=false;
+function closeTaskModal(){
+ taskModalOpen=false;
+ $('taskModal').classList.add('hidden');document.body.classList.remove('task-modal-open');
+ scheduleSave();
+}
+function openTaskModal(){
+ const t=selectedTask();if(!t)return;
+ taskModalOpen=true;
+ renderDetail();renderModalExtras();
+ $('taskModal').classList.remove('hidden');document.body.classList.add('task-modal-open');
+ $('closeTaskModal').focus();
+}
+$('closeTaskModal').onclick=closeTaskModal;
+$('taskModal').addEventListener('click',e=>{if(e.target===$('taskModal'))closeTaskModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&taskModalOpen)closeTaskModal()});
+function renderModalExtras(){
+ const t=selectedTask();if(!t)return;
+ $('modalTaskHeading').textContent='Task #'+t.number;
+ $('modalTitle').textContent=t.title||'New observation';
+ $('modalLocation').textContent='#'+t.number+' | '+(project.plans?.find(p=>p.id===openedPlanId)?.name||'Project plan');
+ const plan=project.plans?.find(p=>p.id===openedPlanId);
+ $('modalPlanImage').src=plan?.image||project.image||'';
+ $('modalPlanName').textContent=plan?.name||'Plan';
+ $('modalPlanDot').style.left=(t.x*100)+'%';$('modalPlanDot').style.top=(t.y*100)+'%';
+ const checklist=$('modalChecklist');checklist.replaceChildren();
+ for(const item of (t.checklist||[])){
+  const row=document.createElement('div');row.className='check-item'+(item.done?' checked':'');
+  const check=document.createElement('input');check.type='checkbox';check.checked=!!item.done;check.setAttribute('aria-label','Complete '+item.text);
+  check.onchange=()=>{item.done=check.checked;renderModalExtras();scheduleSave()};
+  const name=document.createElement('span');name.textContent=item.text;
+  const del=document.createElement('button');del.type='button';del.textContent='×';del.title='Remove checklist item';
+  del.onclick=()=>{t.checklist=t.checklist.filter(x=>x.id!==item.id);renderModalExtras();scheduleSave()};
+  row.append(check,name,del);checklist.append(row);
+ }
+ if(!(t.checklist||[]).length)checklist.textContent='No checklist items yet.';
+ const feed=$('modalActivity');feed.replaceChildren();
+ const activities=[...(t.activity||[])];
+ // Include legacy photo, so existing task records remain visible.
+ if(t.photo)activities.unshift({id:'legacy',type:'photo',image:t.photo,created:t.created||Date.now(),text:'Original task photo'});
+ activities.sort((a,b)=>a.created-b.created);
+ for(const entry of activities){
+  const row=document.createElement('article');row.className='activity-entry';
+  const header=document.createElement('header');header.textContent=new Date(entry.created||Date.now()).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'});
+  row.append(header);
+  if(entry.text){const p=document.createElement('p');p.textContent=entry.text;row.append(p)}
+  if(entry.image){const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';row.append(img)}
+  feed.append(row);
+ }
+ if(!activities.length){const p=document.createElement('p');p.className='muted';p.textContent='No activity yet. Add a note or photos below.';feed.append(p)}
+}
+$('addChecklistItem').onclick=()=>{
+ const t=selectedTask();if(!t)return;
+ const text=prompt('New checklist item:');if(!text?.trim())return;
+ (t.checklist||(t.checklist=[])).push({id:uuid(),text:text.trim().slice(0,300),done:false});renderModalExtras();scheduleSave();
+};
+$('postActivity').onclick=()=>{
+ const t=selectedTask(),text=$('activityMessage').value.trim();if(!t||!text)return;
+ (t.activity||(t.activity=[])).push({id:uuid(),type:'note',text,created:Date.now()});$('activityMessage').value='';
+ renderModalExtras();scheduleSave();
+};
+$('activityPhotoInput').onchange=async e=>{
+ const task=selectedTask();if(!task)return;
+ const targetId=task.id,files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));e.target.value='';
+ for(const file of files){
+  try{const img=await resizeImage(file,1300);const current=project.tasks.find(t=>t.id===targetId);if(!current)break;
+   (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,created:Date.now()});
+  }catch(err){alert('Could not add '+file.name+': '+err.message)}
+ }
+ renderModalExtras();scheduleSave();
+};
+
+function editTask(key,value){const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
 for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
-$('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,1300);renderDetail();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
-$('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();scheduleSave()};
-$('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;render();scheduleSave()};
+$('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,1300);renderDetail();renderModalExtras();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
+$('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();renderModalExtras();scheduleSave()};
+$('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;closeTaskModal();render();scheduleSave()};
 $('taskFilter').onchange=renderTasks;
 function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
-function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();$('taskTitle').focus()}
+function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();$('taskTitle').focus()}
 function setTool(name){tool=name;document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
  $('stage').classList.toggle('prompt-cursor',name==='pin');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Click anywhere on the photo to create a task pin.',select:'Click a task pin to see its details.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||''}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
