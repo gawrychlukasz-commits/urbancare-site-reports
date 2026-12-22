@@ -124,6 +124,14 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 @media(max-width:600px){.plan-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.plan-thumbnail{height:105px}.plan-card-info{padding:8px;font-size:12px}.plan-controlbar #planSearch{width:100%}.plan-controlbar .actions{width:100%}.plan-controlbar .actions input{flex:1}.plan-controlbar #planFolderFilter{flex:1;width:auto}.plan-editor-bar{gap:8px}.plan-editor-bar .actions{width:100%}}
 @media print{.inside-nav,.plan-controlbar,.folder-trail,.plan-editor-bar{display:none!important}.project-inside{display:block}.inside-main{padding:0}}
 
+/* Icon-only drawing tools: fixed square buttons with accessible tooltips. */
+#planEditor #tools{align-items:center!important;width:48px!important;padding:6px 4px!important;gap:4px!important}
+#planEditor #tools .btn{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;max-width:38px!important;max-height:38px!important;padding:0!important;overflow:hidden!important;white-space:nowrap!important;letter-spacing:0!important;font-size:21px!important;font-family:Arial,sans-serif!important;line-height:1!important;text-align:center!important}
+#planEditor #tools .btn span{display:block!important;max-width:100%;font-size:21px!important;line-height:1!important;font-weight:400!important}
+#planEditor #tools .divider{width:30px!important;flex:0 0 1px!important;margin:6px 0!important}
+#planEditor #tools #zoomLabel{display:block;width:100%;font-size:10px!important;line-height:20px;white-space:nowrap;text-align:center}
+#planEditor .drawing-panel{padding-left:70px}
+@media(max-width:600px){#planEditor #tools{width:43px!important;left:4px!important}#planEditor #tools .btn{width:34px!important;min-width:34px!important;max-width:34px!important;height:36px!important;min-height:36px!important;max-height:36px!important;flex-basis:36px!important}#planEditor #tools .btn span{font-size:19px!important}#planEditor .drawing-panel{padding-left:55px}}
 /* Fieldwire-inspired plan working area: drawing-first, tools beside image, tasks on right */
 body.plan-open .shell{max-width:none;padding-left:18px;padding-right:18px}
 body.plan-open .project-inside{grid-template-columns:190px minmax(0,1fr);gap:12px}
@@ -229,18 +237,18 @@ body.plan-open .shell{padding-left:9px;padding-right:9px}
 <div class="maparea">
 <section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Replace image</label><input id="imageUpload" type="file" accept="image/*"></div>
 <div class="toolbar no-print" id="tools" aria-label="Plan markup tools">
-<button class="btn active" data-tool="pin" title="Tap the image to place a new task">⌖ Pin / task</button>
-<button class="btn outline" data-tool="select" title="Select a task or annotation">↖ Select</button>
-<button class="btn outline" data-tool="pen" title="Draw on image">✎ Draw</button>
-<button class="btn outline" data-tool="arrow" title="Arrow annotation">↗ Arrow</button>
-<button class="btn outline" data-tool="rect" title="Rectangle annotation">▢ Box</button>
-<button class="btn outline" data-tool="circle" title="Circle annotation">◯ Circle</button>
+<button class="btn active" data-tool="pin" title="Place task pin" aria-label="Place task pin"><span aria-hidden="true">⌖</span></button>
+<button class="btn outline" data-tool="select" title="Select task" aria-label="Select task"><span aria-hidden="true">↖</span></button>
+<button class="btn outline" data-tool="pen" title="Freehand draw" aria-label="Freehand draw"><span aria-hidden="true">✎</span></button>
+<button class="btn outline" data-tool="arrow" title="Draw arrow" aria-label="Draw arrow"><span aria-hidden="true">↗</span></button>
+<button class="btn outline" data-tool="rect" title="Draw rectangle" aria-label="Draw rectangle"><span aria-hidden="true">▢</span></button>
+<button class="btn outline" data-tool="circle" title="Draw circle" aria-label="Draw circle"><span aria-hidden="true">◯</span></button>
 <span class="divider"></span>
-<button class="btn outline" id="undoDrawing" title="Undo last annotation">↶ Undo</button>
-<button class="btn outline" id="clearDrawing" title="Remove annotations">Clear marks</button>
-<button class="btn outline" id="zoomOut" title="Zoom out">−</button>
+<button class="btn outline" id="undoDrawing" title="Undo last annotation" aria-label="Undo last annotation"><span aria-hidden="true">↶</span></button>
+<button class="btn outline" id="clearDrawing" title="Clear all drawing marks" aria-label="Clear all drawing marks"><span aria-hidden="true">✕</span></button>
+<button class="btn outline" id="zoomOut" title="Zoom out" aria-label="Zoom out"><span aria-hidden="true">−</span></button>
 <span class="tag" id="zoomLabel">100%</span>
-<button class="btn outline" id="zoomIn" title="Zoom in">+</button>
+<button class="btn outline" id="zoomIn" title="Zoom in" aria-label="Zoom in"><span aria-hidden="true">+</span></button>
 </div>
 <div class="stage-outer" id="stageOuter"><div class="empty" id="emptyImage"><strong>Your image goes here</strong><p>Upload a site photo, building elevation or drawing to start placing tasks.</p><label class="btn outline" for="imageUpload">Choose an image</label></div>
 <div class="stage prompt-cursor" id="stage" style="display:none"><img id="baseImage" alt="Project drawing or site image"><svg id="drawing" viewBox="0 0 1000 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg><div id="markerLayer"></div></div></div>
