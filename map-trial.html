@@ -186,6 +186,10 @@ body.plan-open .shell{padding-left:9px;padding-right:9px}
 #planEditor .drawing-head{align-items:start}
 }
 @media print{body.plan-open .shell{padding:0}#planEditor .drawing-panel{padding:0;border:0}#planEditor .side{position:static;max-height:none}body.plan-tasks-hidden #planEditor .side{display:block}}
+
+/* Final responsive toolbar spacing override */
+#planEditor .drawing-panel{padding-left:70px!important}
+@media(max-width:600px){#planEditor .drawing-panel{padding-left:55px!important}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
