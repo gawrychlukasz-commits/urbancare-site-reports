@@ -1,0 +1,183 @@
+<!doctype html><html lang="en-AU"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111"><title>URBANCARE — Map & Tasks (Trial)</title>
+<style>
+:root{font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:#161616;background:#f7f7f5}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.top{background:#fff;border-bottom:1px solid #ddd;padding:14px max(18px,calc((100% - 1480px)/2));display:flex;align-items:center;gap:22px;justify-content:space-between;flex-wrap:wrap}
+.brand{font-size:22px;font-weight:800;letter-spacing:.025em}.brand small{display:block;font-size:9px;font-weight:400;letter-spacing:.15em}
+.back{color:#222;text-decoration:none;font-size:13px}.back:hover{text-decoration:underline}
+.shell{max-width:1500px;margin:auto;padding:25px 20px 70px}
+h1{font-size:clamp(27px,4vw,43px);font-weight:450;letter-spacing:-.06em;line-height:1.1;margin:5px 0}
+h2{font-size:20px;font-weight:500;letter-spacing:-.03em;margin:0 0 12px}
+h3{font-size:15px;margin:0 0 8px}p{color:#666;margin:5px 0 14px}
+.eyebrow{font-size:11px;letter-spacing:.1em;color:#666}
+.headerline{display:flex;align-items:center;gap:15px;justify-content:space-between;flex-wrap:wrap;margin-bottom:22px}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{background:#111;color:white;border:1px solid #111;border-radius:30px;padding:9px 16px;min-height:38px;font-size:13px}
+.btn.outline{background:#fff;color:#111}.btn:hover:not(:disabled){background:#d8ff00;color:#111}
+.btn.active{background:#d8ff00;color:#111}.btn.danger{border-color:#b63838;color:#a22;background:#fff}
+.panel{border:1px solid #bfbfbf;border-radius:18px;background:#fff;padding:18px;margin-bottom:16px}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;color:#444;margin-bottom:5px}
+input,select,textarea{width:100%;min-height:39px;border:1px solid #bcbcbc;border-radius:8px;background:#fff;padding:8px 10px}
+textarea{min-height:95px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #222}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 355px;gap:18px;align-items:start}
+.maparea{min-width:0}.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.toolbar .btn{border-radius:10px;font-size:12px;padding:8px 12px}
+.toolbar .divider{border-left:1px solid #bbb;margin:0 6px;height:26px}
+.stage-outer{position:relative;overflow:auto;background:#eff0ed;border-radius:14px;border:1px solid #ddd;min-height:340px;display:flex;align-items:center;justify-content:center}
+.stage{position:relative;width:100%;touch-action:none;transform-origin:0 0;user-select:none}
+.stage img{width:100%;height:auto;display:block;pointer-events:none}
+#drawing{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#markerLayer{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-100%);width:33px;height:33px;border:2px solid white;border-radius:50% 50% 50% 6px;rotate:-45deg;background:#d8ff00;box-shadow:0 2px 6px #0006;color:#111;font-weight:800;pointer-events:auto;display:grid;place-items:center;padding:0}
+.pin span{display:block;rotate:45deg;font-size:12px}.pin.selected{background:#111;color:#d8ff00;z-index:2}.pin.done{background:#b6b6b6}
+.pin.urgent{background:#ff9b91}.pin .sr{position:absolute;width:1px;height:1px;overflow:hidden}
+.stage.prompt-cursor{cursor:crosshair}.stage.draw-cursor{cursor:crosshair}
+.empty{padding:60px 22px;text-align:center;color:#555}.empty strong{display:block;font-size:21px;font-weight:450;margin-bottom:12px}
+#imageUpload{display:none}.side{max-height:calc(100vh - 145px);overflow:auto;position:sticky;top:18px}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.count{border:1px solid #111;border-radius:20px;padding:2px 10px}
+.taskitem{padding:12px 5px;border-bottom:1px solid #e4e4e4;cursor:pointer}
+.taskitem:hover{background:#f7f7f3}.taskitem.selected{background:#f4ffdb}
+.tasktitle{display:flex;align-items:center;gap:10px;font-weight:550}
+.tasknumber{min-width:26px;height:26px;border-radius:50%;border:1px solid #111;display:grid;place-items:center;background:#d8ff00;font-size:12px}
+.tag{font-size:11px;color:#666}
+.taskmeta{font-size:12px;color:#555;padding-left:36px}
+#taskEditor{padding-top:14px;border-top:1px solid #ccc;margin-top:18px}
+.muted{color:#666;font-size:12px}.notice{background:#f4ffdc;border:1px solid #cdddac;padding:11px 14px;border-radius:9px;font-size:12px;margin-bottom:15px}
+.toolhint{font-size:12px;margin:8px 0;color:#555}
+.thumb{width:100%;max-height:150px;object-fit:contain;border:1px solid #ccc;border-radius:7px;margin-top:9px}
+.project-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.project-list select{width:min(350px,100%)}
+#taskDetail{display:none}#taskDetail.open{display:block}
+#taskDetail .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.statusline{font-size:12px;margin-top:12px;color:#565656}
+.preview{border:1px solid #ddd;border-radius:8px;max-height:220px;object-fit:contain}
+@media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.fields{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.shell{padding:19px 12px}.fields{grid-template-columns:1fr}.panel{padding:14px}.top{padding:12px}.stage-outer{min-height:220px}.toolbar .btn{padding:7px 10px}}
+@media print{.top,.headerline .actions,.toolbar,.notice,.no-print,.project-list,#taskDetail,#imageUpload,.btn{display:none!important}
+body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{display:block}.stage-outer{min-height:0;border:0}.side{max-height:none;overflow:visible}.taskitem{break-inside:avoid}h1{font-size:24pt}}
+</style></head><body>
+<header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
+<main class="shell">
+<div class="headerline"><div><div class="eyebrow">EXPERIMENTAL WORKSPACE · NOT A COMPLETED REPORT</div><h1>Project map & tasks</h1><p>Place defects, work areas and observations directly on a site image.</p></div>
+<div class="actions"><button class="btn outline" id="newProject">+ New project</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
+<div class="notice">TRIAL VERSION — Independent from completed URBANCARE reports. Projects and images are saved only in this browser on this device. Export backups before clearing browser data or changing devices. No client emails are sent.</div>
+<section class="panel no-print"><div class="project-list"><label for="projectSelect" style="margin:0">Saved projects</label><select id="projectSelect"></select><button id="deleteProject" class="btn danger">Delete project</button><label class="btn outline" for="importProject" style="margin:0">Import backup</label><input id="importProject" type="file" accept=".json,application/json" style="display:none"></div></section>
+<section class="panel"><div class="fields">
+<div><label>Project title</label><input id="projectTitle" placeholder="e.g. Building exterior inspection" maxlength="150"></div>
+<div><label>Client / venue (Reports client directory)</label><input id="client" list="clientList" placeholder="Select or enter a client"><datalist id="clientList"></datalist></div>
+<div><label>Site / location</label><input id="site" placeholder="Project address"></div>
+<div><label>Service / report type</label><select id="service"></select></div>
+</div></section>
+<div class="workspace">
+<div class="maparea">
+<section class="panel"><div class="headerline"><div><h2>Drawing / site photograph</h2><p class="muted">One image per trial project. Tap a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Upload photo / drawing</label><input id="imageUpload" type="file" accept="image/*"></div>
+<div class="toolbar no-print" id="tools">
+<button class="btn active" data-tool="pin" title="Tap the image to place a new task">⌖ Pin / task</button>
+<button class="btn outline" data-tool="select" title="Select a task or annotation">↖ Select</button>
+<button class="btn outline" data-tool="pen" title="Draw on image">✎ Draw</button>
+<button class="btn outline" data-tool="arrow" title="Arrow annotation">↗ Arrow</button>
+<button class="btn outline" data-tool="rect" title="Rectangle annotation">▢ Box</button>
+<button class="btn outline" data-tool="circle" title="Circle annotation">◯ Circle</button>
+<span class="divider"></span>
+<button class="btn outline" id="undoDrawing" title="Undo last annotation">↶ Undo</button>
+<button class="btn outline" id="clearDrawing" title="Remove annotations">Clear marks</button>
+<button class="btn outline" id="zoomOut" title="Zoom out">−</button>
+<span class="tag" id="zoomLabel">100%</span>
+<button class="btn outline" id="zoomIn" title="Zoom in">+</button>
+</div>
+<div class="stage-outer" id="stageOuter"><div class="empty" id="emptyImage"><strong>Your image goes here</strong><p>Upload a site photo, building elevation or drawing to start placing tasks.</p><label class="btn outline" for="imageUpload">Choose an image</label></div>
+<div class="stage prompt-cursor" id="stage" style="display:none"><img id="baseImage" alt="Project drawing or site image"><svg id="drawing" viewBox="0 0 1000 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg><div id="markerLayer"></div></div></div>
+<p class="toolhint" id="toolHint">Upload an image, then choose Pin / task and click where the issue is located.</p>
+</section></div>
+<aside class="panel side"><div class="sidehead"><h2>Tasks & observations</h2><span id="taskCount" class="count">0</span></div>
+<div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div id="tasks"></div>
+<div id="taskDetail"><div id="taskEditor">
+<h3 id="editTaskHeading">Task details</h3><div class="fields" style="grid-template-columns:1fr 1fr;gap:8px"><div><label>Number</label><input id="taskNumber" readonly></div><div><label>Priority</label><select id="priority"><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="low">Low</option></select></div></div>
+<div style="margin-top:8px"><label>Title / location</label><input id="taskTitle" maxlength="150" placeholder="e.g. Glass panel — north façade"></div>
+<div style="margin-top:8px"><label>Status</label><select id="taskStatus"><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div style="margin-top:8px"><label>Inspection category</label><select id="taskCategory"></select></div>
+<div style="margin-top:8px"><label>Observations / scope</label><textarea id="taskNotes" placeholder="Description, recommended work, access requirements, exclusions"></textarea></div>
+<div style="margin-top:8px"><label>Task photograph (optional)</label><input type="file" id="taskPhotoInput" accept="image/*"><img id="taskPhotoPreview" class="thumb" alt="Task attachment" style="display:none"></div>
+<div style="display:flex;gap:8px;margin:15px 0"><button class="btn danger" id="deleteTask">Delete pin</button><button class="btn outline" id="removeTaskPhoto">Remove photo</button></div>
+</div></div><div id="noTask" class="muted">Click an existing pin or add a new pin on your image to edit its details.</div>
+<div class="statusline" id="status">No project saved yet.</div>
+</aside></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel cage, frames and mesh","Artificial turf and silica sand","Court surrounds and access ways","Surface coatings and corrosion","Drainage and general condition"],"Pressure & Surface Cleaning":["Driveways and concrete surfaces","Paving, tiles and pathways","Stains, algae and organic growth","Surface deterioration and loose materials","Drainage and water runoff","Access, nearby finishes and protection"],"Strata & Common Area Maintenance":["Shared walkways and entrances","Building surrounds and external walls","Car parks and hard surfaces","Common-area glazing","Drainage and visible staining","General upkeep and access requirements"],"Exterior Glass & Façade Cleaning":["Glass contamination and general condition","Frames, seals and visible damage","Mineral deposits and water staining","Façade surfaces and cladding","Access and working height","Areas requiring specialist assessment"],"Protective Coatings & Surface Care":["Existing coating condition","Visible corrosion or deterioration","Surface contamination and preparation","Substrate and surrounding materials","Access and environmental conditions","Maintenance or recoating recommendations"],"General Exterior Property Care":["Roof and awning surfaces (visible areas)","External walls and structures","Decking, timber and outdoor features","Entrances and pedestrian areas","Outdoor furniture and fixtures","General cleaning and maintenance needs"]};
+for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
+let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer;
+const key='urbancare-map-tasks-trial-v1';
+function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
+function message(text){$('status').textContent=text}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(key,1);r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function dbAll(){return new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function dbPut(p){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').put(p);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function dbDelete(id){return new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],created:Date.now(),updated:Date.now()}}
+async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.updated);const pick=$('projectSelect');const prior=project?.id;pick.replaceChildren(...all.map(p=>new Option((p.title||'Untitled')+' · '+(p.client||'No client'),p.id)));if(prior&&all.some(p=>p.id===prior))pick.value=prior}
+function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
+function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
+function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value}
+function scheduleSave(){clearTimeout(saveTimer);message('Unsaved changes…');saveTimer=setTimeout(save,450)}
+async function save(){if(!project)return;collect();project.updated=Date.now();try{await dbPut(project);message('Saved on this device ✓');await reloadProjects()}catch(e){message('Save failed — storage may be full: '+e.message)}}
+function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
+async function choose(id){clearTimeout(saveTimer);if(project)await save();project=all.find(p=>p.id===id)||blankProject();selected=null;zoom=1;$('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;render()}
+function categories(){const list=TYPES[project.service]||[];const select=$('taskCategory'),old=select.value;select.replaceChildren(new Option('General observation',''),...list.map(x=>new Option(x)));if(list.includes(old))select.value=old}
+function render(){
+ $('baseImage').src=project.image||'';$('stage').style.display=project.image?'block':'none';$('emptyImage').style.display=project.image?'none':'block';
+ $('zoomLabel').textContent=Math.round(zoom*100)+'%';$('stage').style.width=(zoom*100)+'%';
+ $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
+}
+function renderPins(){const layer=$('markerLayer');layer.replaceChildren();for(const task of project.tasks){const b=document.createElement('button');b.type='button';b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';b.title=task.number+' · '+task.title;b.setAttribute('aria-label','Open task '+task.number+' '+task.title);const span=document.createElement('span');span.textContent=task.number;b.append(span);b.onclick=e=>{e.stopPropagation();selected=task.id;renderPins();renderTasks();renderDetail()};layer.append(b)}}
+function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=t.status.replace('progress','In progress')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();renderDetail()};box.append(div)}}
+function renderDetail(){const t=project.tasks.find(t=>t.id===selected);$('taskDetail').classList.toggle('open',!!t);$('noTask').style.display=t?'none':'block';if(!t)return;
+ $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
+ const pic=$('taskPhotoPreview');pic.style.display=t.photo?'block':'none';if(t.photo)pic.src=t.photo;else pic.removeAttribute('src');
+}
+function selectedTask(){return project?.tasks.find(t=>t.id===selected)}
+function editTask(key,value){const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks()}}
+for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
+$('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,1300);renderDetail();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
+$('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();scheduleSave()};
+$('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;render();scheduleSave()};
+$('taskFilter').onchange=renderTasks;
+function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
+function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();$('taskTitle').focus()}
+function setTool(name){tool=name;document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
+ $('stage').classList.toggle('prompt-cursor',name==='pin');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Click anywhere on the photo to create a task pin.',select:'Click a task pin to see its details.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||''}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+const stage=$('stage');stage.addEventListener('pointerdown',event=>{if(!project?.image||event.target.closest('button'))return;const p=localPoint(event);if(tool==='pin'){addTask(p);return}if(!['pen','arrow','rect','circle'].includes(tool))return;event.preventDefault();stage.setPointerCapture(event.pointerId);pointerStart=p;working={type:tool,from:p,to:p,points:[p]};drawMarks()});
+stage.addEventListener('pointermove',event=>{if(!working)return;const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);drawMarks()});
+stage.addEventListener('pointerup',event=>{if(!working)return;if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);project.marks.push(working);working=null;drawMarks();scheduleSave()});
+stage.addEventListener('pointercancel',()=>{working=null;drawMarks()});
+function drawMarks(){const svg=$('drawing');svg.replaceChildren();for(const mark of [...project.marks,...(working?[working]:[])]){const el=(tag,attrs)=>{const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);svg.append(x);return x};const x1=mark.from.x*1000,y1=mark.from.y*1000,x2=mark.to.x*1000,y2=mark.to.y*1000;const common={stroke:'#e30027','stroke-width':'5',fill:'none','stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'};
+ if(mark.type==='pen')el('polyline',{...common,points:mark.points.map(p=>(p.x*1000)+','+(p.y*1000)).join(' ')});
+ if(mark.type==='rect')el('rect',{...common,x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.abs(x2-x1),height:Math.abs(y2-y1)});
+ if(mark.type==='circle')el('ellipse',{...common,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(x2-x1)/2,ry:Math.abs(y2-y1)/2});
+ if(mark.type==='arrow'){el('line',{...common,x1,y1,x2,y2});const ang=Math.atan2(y2-y1,x2-x1),len=25;el('polyline',{...common,points:[[x2-len*Math.cos(ang-.5),y2-len*Math.sin(ang-.5)],[x2,y2],[x2-len*Math.cos(ang+.5),y2-len*Math.sin(ang+.5)]].map(p=>p.join(',')).join(' ')})}
+ }}
+$('undoDrawing').onclick=()=>{project.marks.pop();drawMarks();scheduleSave()};
+$('clearDrawing').onclick=()=>{if(project.marks.length&&confirm('Clear all annotations from this project?')){project.marks=[];drawMarks();scheduleSave()}};
+$('zoomIn').onclick=()=>{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()};
+$('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()};
+$('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
+for(const id of ['projectTitle','client','site','service'])$(id).addEventListener('input',()=>{collect();if(id==='service')renderDetail();scheduleSave()});
+$('client').addEventListener('change',applyClient);
+$('newProject').onclick=async()=>{if(project)await save();project=blankProject();await dbPut(project);await reloadProjects();await choose(project.id);message('New trial project created')};
+$('projectSelect').onchange=e=>choose(e.target.value);
+$('deleteProject').onclick=async()=>{if(!project||!confirm('Permanently delete this trial project, photo, pins and tasks from this browser?'))return;const id=project.id;await dbDelete(id);project=null;all=await dbAll();await reloadProjects();if(all.length)await choose(all[0].id);else{$('newProject').click()}};
+$('printProject').onclick=()=>window.print();
+$('downloadBackup').onclick=()=>{if(!project)return;collect();const blob=new Blob([JSON.stringify({urbancareTrialVersion:1,project},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='URBANCARE_Map_'+(project.title||'Project').replace(/[^a-z0-9-]/gi,'_').slice(0,50)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};
+$('importProject').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.urbancareTrialVersion!==1||!data.project||!Array.isArray(data.project.tasks)||!Array.isArray(data.project.marks))throw Error('Not a URBANCARE Map & Tasks backup');const p=data.project;p.id=uuid();p.updated=Date.now();await dbPut(p);await reloadProjects();await choose(p.id);message('Backup imported as a separate project')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
+(async()=>{try{db=await openDB();initClients();await reloadProjects();if(all.length)await choose(all[0].id);else{project=blankProject();await dbPut(project);await reloadProjects();await choose(project.id)}}catch(e){message('Storage failed: '+e.message);alert('Trial requires IndexedDB in a normal browser window.')}})();
+</script></body></html>
