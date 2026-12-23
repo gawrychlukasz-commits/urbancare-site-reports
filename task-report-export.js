@@ -105,6 +105,25 @@ async function locationImage(plan,task){
   return{data:c.toDataURL("image/jpeg",0.82),w:c.width,h:c.height};
  }catch(e){return base}
 }
+
+async function overviewImage(plan,taskList){
+ const base=await imageJpeg(plan.image);if(!base)return null;
+ try{
+  const img=new Image();img.src=base.data;await img.decode();
+  const canvas=document.createElement("canvas");canvas.width=img.width;canvas.height=img.height;
+  const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);
+  const radius=Math.max(9,Math.min(canvas.width,canvas.height)*0.018);
+  for(const task of taskList){
+   const x=Math.max(0,Math.min(1,Number(task.x)||0))*canvas.width,y=Math.max(0,Math.min(1,Number(task.y)||0))*canvas.height;
+   ctx.fillStyle="#d8ff00";ctx.strokeStyle="#181818";ctx.lineWidth=Math.max(2,radius/5);
+   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.fillStyle="#111";ctx.font="bold "+Math.round(radius*.95)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText(String(task.number),x,y);
+  }
+  return{data:canvas.toDataURL("image/jpeg",.83),w:canvas.width,h:canvas.height};
+ }catch(e){return base}
+}
+
 async function makeReport(rows,options){
  const Pdf=getJsPdf();if(!Pdf)return alert("PDF generator did not load. Check your internet connection, refresh and try again.");
  const shot=projectSnapshot();if(!shot||!rows.length)return;
@@ -200,6 +219,25 @@ async function makeReport(rows,options){
      ensure(5);doc.setDrawColor(232);doc.line(L,y,W-R,y);y+=7;
     }
    }else{section("Task activity");textBlock("No comments or photographs recorded.",9,0,muted)}
+  }
+  if(selectedRows.length>1){
+   newPage();
+   doc.setFont("helvetica","bold");doc.setFontSize(17);doc.setTextColor(...dark);doc.text("TASK LOCATION OVERVIEW",L,y);y+=13;
+   textBlock("Selected task locations are shown on their source drawings. Numbered markers correspond to the task records in this report.",9,0,muted);
+   const grouped=new Map();
+   for(const row of selectedRows){
+    const key=row.plan.name+"||"+row.plan.image?.slice(0,60);
+    if(!grouped.has(key))grouped.set(key,{plan:row.plan,tasks:[]});
+    grouped.get(key).tasks.push(row.task);
+   }
+   for(const {plan,tasks} of grouped.values()){
+    ensure(28);section(plan.name);
+    const img=await overviewImage(plan,tasks);
+    if(img)picture(img,C,150);
+    else textBlock("No drawing image available for this plan.",9,0,muted);
+    textBlock(tasks.map(t=>"#"+t.number+" "+(t.title||"New observation")).join("   |   "),8,0,muted);
+    line();
+   }
   }
   footer();
   const filename="URBANCARE_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
