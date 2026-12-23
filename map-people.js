@@ -1,0 +1,149 @@
+/* URBANCARE project team — access is enforced by Supabase project role policies.
+   Passwords are NEVER stored here. Generated temporary credentials appear once only. */
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+let activeProject=null,loaded=false,viewerRole="none";
+const role=()=>window.UCMapCloud?.role(activeProject)||"none";
+const canManage=()=>window.UCMapCloud?.canAdmin(activeProject)||false;
+function node(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el}
+function btn(text,onClick,cls){const b=node("button",text,cls||"btn outline");b.type="button";b.onclick=onClick;return b}
+function status(t){const el=$("peopleStatus");if(el)el.textContent=t}
+function updatePermissions(){
+ const current=typeof project!=="undefined"?project:null;
+ if(!current)return;
+ activeProject=current.id;
+ const restricted=window.UCMapCloud?.isActive()&&role()==="user";
+ document.body.classList.toggle("uc-member-restricted",!!restricted);
+ const restrictedIds=["homeNewProject","mapCloudUploadLocal","newPlanButton","newFolderButton","deleteProject","renamePlan","movePlan","removePlan","imageUpload","newPlanUpload","projectPhotoUpload","projectFileUpload","projectSpecUpload","newProjectForm","deleteTask","removeTaskPhoto","taskPhotoInput","moveSelectedTaskPin","addChecklistItem","importProject"];
+ for(const id of restrictedIds){const el=$(id);if(el)el.disabled=!!restricted}
+ for(const id of ["projectTitle","projectCode","client","site","service","projectStatus","projectTimezone","projectMeasurement","projectCurrency","projectWorkDays","projectNotes","taskTitle","taskStatus","priority","taskCategory","taskNotes"]){const el=$(id);if(el)el.disabled=!!restricted}
+ for(const b of document.querySelectorAll('#tools [data-tool]')){
+  if(!["pin","select"].includes(b.dataset.tool))b.disabled=!!restricted;
+ }
+ const settings=$("projectSettingsView");
+ if(settings){
+  for(const card of settings.querySelectorAll(":scope > .settings-card")){
+   if(!card.id||card.id!=="projectPeopleCard")card.classList.toggle("hidden",!!restricted);
+  }
+ }
+ const modal=$("taskModal");
+ if(modal){
+  for(const input of modal.querySelectorAll(".task-modal-attributes input,.task-modal-attributes textarea,.task-modal-attributes select,.task-modal-attributes button"))input.disabled=!!restricted;
+  for(const input of modal.querySelectorAll(".check-item input,.check-item button,.activity-photo-stage select,.entry-remove"))input.disabled=!!restricted;
+ }
+ $("peopleAddBtn")?.classList.toggle("hidden",!canManage());
+ const label=$("peopleRoleNotice");
+ if(label)label.textContent=restricted?"User access — add new tasks, photos, comments and reports. Existing records are read-only.":"Admin access — manage this project's work and assigned people.";
+}
+async function request(action,params={}){
+ if(!activeProject)throw Error("Open a project first");
+ return window.UCMapCloud.callUserAdmin({action,projectId:activeProject,...params});
+}
+function credentials(email,password,message){
+ const dialog=$("peopleCredentials");if(!dialog)return;
+ $("peopleCredentialEmail").textContent=email;
+ $("peopleCredentialPassword").textContent=password||"Existing user — no new password was generated.";
+ $("peopleCredentialPassword").dataset.secret=password||"";
+ $("peopleCredentialHint").textContent=message||"Copy the temporary password now. It is never saved or displayed again.";
+ dialog.classList.remove("hidden");
+}
+function closeCredentials(){
+ $("peopleCredentialPassword").textContent="";
+ $("peopleCredentialPassword").dataset.secret="";
+ $("peopleCredentials").classList.add("hidden");
+}
+async function loadPeople(){
+ const current=typeof project!=="undefined"?project:null;
+ if(!current)return;
+ activeProject=current.id;loaded=true;updatePermissions();
+ if(!window.UCMapCloud?.isActive()){status("Connect the shared cloud to manage project users.");$("peopleMembers").replaceChildren();return}
+ status("Loading project users…");
+ try{
+  const result=await request("list");
+  if(activeProject!==current.id)return;
+  viewerRole=result.viewerRole||"none";
+  $("peopleAddBtn")?.classList.toggle("hidden",!result.canManage);
+  const root=$("peopleMembers");root.replaceChildren();
+  const members=[{...result.owner,full_name:result.owner.full_name||"Project owner"},...(result.members||[])];
+  for(const m of members){
+   const row=node("div",undefined,"people-member-row");
+   const identity=node("div",undefined,"people-member-info");
+   identity.append(node("strong",m.full_name||m.email||"User"),node("small",m.email||""));
+   if(m.phone)identity.append(node("small",m.phone));
+   const roleHolder=node("div",undefined,"people-member-role");
+   const roleBadge=node("span",m.role==="owner"?"Owner":m.role==="admin"?"Admin":"User","people-role-badge");
+   roleHolder.append(roleBadge);
+   const actions=node("div",undefined,"people-member-actions");
+   if(m.role!=="owner"&&result.canManage){
+    if(result.canGrantAdmin){
+     const select=document.createElement("select");select.setAttribute("aria-label","Project role for "+(m.full_name||m.email));
+     for(const [value,label] of [["user","User"],["admin","Admin"]])select.add(new Option(label,value));
+     select.value=m.role;select.onchange=async()=>{
+      if(!confirm("Change "+m.email+" to "+select.value+" for this project?")){select.value=m.role;return}
+      try{await request("role",{userId:m.user_id,role:select.value});await loadPeople()}catch(e){alert(e.message);select.value=m.role}
+     };
+     actions.append(select);
+    }
+    if(result.canGrantAdmin||m.role==="user"){
+     actions.append(btn("Reset password",async()=>{
+      if(!confirm("Reset the sign-in password for "+m.email+"? This changes their password across every URBANCARE project, not just this one."))return;
+      try{const x=await request("reset",{userId:m.user_id});credentials(m.email,x.temporaryPassword,x.message)}catch(e){alert(e.message)}
+     },"btn outline people-mini"));
+     actions.append(btn("Remove",async()=>{
+      if(!confirm("Remove "+m.email+" from this project? They will lose access to this project."))return;
+      try{await request("remove",{userId:m.user_id});await loadPeople()}catch(e){alert(e.message)}
+     },"btn outline people-mini people-remove"));
+    }
+   }
+   row.append(identity,roleHolder,actions);root.append(row);
+  }
+  status(members.length+" project "+(members.length===1?"person":"people")+" · "+(result.canManage?"You can manage this team.":"Read-only team directory."));
+ }catch(e){status("Cannot load project users: "+e.message)}
+}
+function newUser(){
+ if(!canManage())return;
+ const dialog=$("peopleAddDialog");
+ dialog.classList.remove("hidden");
+ $("peopleAddForm").reset();
+ $("peopleAddError").textContent="";
+ $("peopleNewName").focus();
+}
+async function addUser(e){
+ e.preventDefault();
+ if(!canManage())return;
+ const submit=$("peopleSubmitBtn"),error=$("peopleAddError");
+ const payload={
+  name:$("peopleNewName").value.trim(),email:$("peopleNewEmail").value.trim(),
+  phone:$("peopleNewPhone").value.trim(),role:$("peopleNewRole").value
+ };
+ submit.disabled=true;error.textContent="Creating account…";
+ try{
+  const result=await request("create",payload);
+  $("peopleAddDialog").classList.add("hidden");
+  await loadPeople();
+  credentials(result.email,result.temporaryPassword,result.message);
+ }catch(e){error.textContent=e.message}finally{submit.disabled=false}
+}
+function onProjectChange(){activeProject=typeof project!=="undefined"&&project?project.id:null;updatePermissions();if(!$("projectSettingsView")?.classList.contains("hidden"))void loadPeople()}
+function setup(){
+ $("peopleAddBtn")?.addEventListener("click",newUser);
+ $("peopleAddForm")?.addEventListener("submit",addUser);
+ $("peopleCancelAdd")?.addEventListener("click",()=>$("peopleAddDialog").classList.add("hidden"));
+ $("peopleCloseCredentials")?.addEventListener("click",closeCredentials);
+ $("peopleCopyCredentials")?.addEventListener("click",()=>{
+  const secret=$("peopleCredentialPassword").dataset.secret;
+  if(!secret)return;
+  navigator.clipboard.writeText($("peopleCredentialEmail").textContent+"\n"+secret).catch(()=>alert("Copy is unavailable; select the password and copy it manually."));
+ });
+ $("peopleRefresh")?.addEventListener("click",loadPeople);
+ const section=$("projectSettingsView");
+ if(section)new MutationObserver(()=>{if(!section.classList.contains("hidden"))void loadPeople()}).observe(section,{attributes:true,attributeFilter:["class"]});
+ const modal=$("taskModal");
+ if(modal)new MutationObserver(()=>{if(!modal.classList.contains("hidden"))updatePermissions()}).observe(modal,{attributes:true,attributeFilter:["class"]});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("peopleAddDialog")?.classList.add("hidden");closeCredentials()}});
+ updatePermissions();
+}
+document.addEventListener("DOMContentLoaded",setup,{once:true});
+window.UCMapPeople={loadPeople,updatePermissions,onProjectChange,isRestricted:()=>window.UCMapCloud?.isActive()&&role()==="user"};
+})();
