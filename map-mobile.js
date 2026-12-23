@@ -109,7 +109,11 @@ function update(){
  else if(plan){label=document.body.classList.contains("plan-mobile-task-list")?"View drawing":"Add pin";icon=document.body.classList.contains("plan-mobile-task-list")?"▧":"⌖"}
  else if(currentSection==="plans"){label="Add plan";icon="＋"}
  else if(currentSection==="tasks"){label="Generate PDF";icon="↓"}
- else{label="Add photo";icon="＋"}
+ else if(currentSection==="photos")label="Add photo";
+ else if(currentSection==="files")label="Add file";
+ else if(currentSection==="specs")label="Add spec";
+ else if(currentSection==="forms")label="New checklist";
+ else{label="Add plan"}
  fabIcon.textContent=icon;fabLabel.textContent=label;
  options.querySelectorAll("button").forEach(b=>{
   const action=b.dataset.extraAction;
