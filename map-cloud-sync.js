@@ -7,7 +7,7 @@
 const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
-let client=null,user=null,active=false,loading=false,workspaceOwner=false,localAuthorized=false;
+let client=null,user=null,active=false,loading=false,workspaceOwner=false,localAuthorized=false,importingLocal=false;
 const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
 const $=id=>document.getElementById(id);
 const updateLabel=(message,level)=>{
@@ -19,7 +19,7 @@ const updateLabel=(message,level)=>{
  $("mapCloudUploadLocal")?.classList.toggle("hidden",!active||!workspaceOwner);
  if($("homeNewProject"))$("homeNewProject").disabled=active&&!workspaceOwner;
  $("mapCloudSyncNow")?.classList.toggle("hidden",!active);
- $("mapCloudLocalMode")?.classList.toggle("hidden",!active||!workspaceOwner);
+ $("mapCloudLocalMode")?.classList.add("hidden");
  $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
  $("mapCloudSignOut")?.classList.toggle("hidden",!active);
 };
@@ -155,6 +155,33 @@ async function allProjects(){
  updateLabel('Cloud connected · project-specific access enabled');
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to list shared projects: "+error.message);
+ if(workspaceOwner&&!importingLocal){
+   importingLocal=true;
+   try{
+    const existing=new Set((data||[]).map(row=>row.id));
+    const local=await localAll().catch(()=>[]);
+    const candidates=local.filter(p=>p?.id&&!existing.has(p.id)&&
+      (p.plans?.length||p.image||p.tasks?.length||p.client?.trim()||p.site?.trim()||(p.title?.trim()&&p.title!=='Untitled project'))
+      &&!p.__localOnly);
+    let imported=0,errors=[];
+    for(const p of candidates){
+     try{
+      if(!Array.isArray(p.plans))p.plans=[];
+      if(!p.plans.length&&(p.image||p.tasks?.length||p.marks?.length)){
+       p.plans.push({id:crypto.randomUUID(),name:'Original site image',image:p.image||'',tasks:p.tasks||[],marks:p.marks||[],folderId:null});
+      }
+      await put(p);imported++;
+     }catch(e){errors.push((p.title||p.id)+': '+e.message)}
+    }
+    if(imported){
+     updateLabel(imported+' existing device project(s) uploaded automatically ✓');
+     const reloaded=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
+     if(reloaded.error)throw Error(reloaded.error.message);
+     data.splice(0,data.length,...reloaded.data);
+    }
+    if(errors.length){updateLabel('Some local projects still need recovery: '+errors[0]);console.warn('Local project migration not completed',errors)}
+   }finally{importingLocal=false}
+ }
  return (data||[]).map(row=>{
   versions.set(row.id,row.version);owners.set(row.id,row.owner_id);
   return{id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,
@@ -225,6 +252,22 @@ async function remove(id){
  versions.delete(id);
  // Deliberately keep the local backup to avoid accidental permanent loss.
 }
+async function ensureProject(id){
+ if(!active)throw Error("Connect to cloud first.");
+ const {data,error}=await client.from('map_projects').select('id').eq('id',id).maybeSingle();
+ if(error)throw Error('Could not verify shared project: '+error.message);
+ if(data)return true;
+ if(!workspaceOwner)throw Error('This project is not yet in the cloud. Ask the URBANCARE owner to upload it.');
+ const current=(typeof project!=='undefined'&&project?.id===id)?project:await localGet(id);
+ if(!current)throw Error('Cannot find this project on this device.');
+ if(typeof collect==='function'&&typeof project!=='undefined'&&project?.id===id)collect();
+ if(!Array.isArray(current.plans))current.plans=[];
+ if(!current.plans.length&&(current.image||current.tasks?.length||current.marks?.length))
+   current.plans.push({id:crypto.randomUUID(),name:'Original site image',image:current.image||'',tasks:current.tasks||[],marks:current.marks||[],folderId:null});
+ await put(current);
+ updateLabel('Project published to cloud ✓');
+ return true;
+}
 async function uploadLocal(){
  if(!active){alert("Connect cloud first.");return}
  const local=await localAll();
@@ -265,10 +308,18 @@ async function syncNow(){
  }else await refreshScreen();
 }
 async function checkRemote(){
- if(!active||typeof project==="undefined"||!project||document.getElementById("projectWorkspace").classList.contains("hidden"))return;
+ if(!active||typeof project==="undefined"||!project||document.getElementById("projectWorkspace").classList.contains("hidden")||writes.has(project.id))return;
  const {data,error}=await client.from("map_projects").select("version").eq("id",project.id).maybeSingle();
  if(error||!data)return;
- if(Number(data.version)!==Number(project.__cloudVersion))updateLabel("This project was updated on another device. Export a local backup before reopening to avoid losing unsaved edits.");
+ if(Number(data.version)!==Number(project.__cloudVersion)){
+  const work=window.UCMapWork;
+  if(work?.isDirty?.()||document.body.classList.contains('task-modal-open')){
+   updateLabel("New changes from another device. Finish your edits and reopen the project; don't overwrite until reconciled.");
+   return;
+  }
+  if(work?.reloadCurrent){await work.reloadCurrent();updateLabel("Latest changes loaded from your other device ✓")}
+  else updateLabel("Another device updated this project. Return to Projects and reopen it.");
+ }
 }
 async function localMode(){
  if(!workspaceOwner)throw Error('Only the URBANCARE owner can access device backup mode.');
@@ -324,5 +375,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,changeOwnPassword,signOut,callUserAdmin};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,ensureProject,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin};
 })();
