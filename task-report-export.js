@@ -6,7 +6,7 @@
 const byId=id=>document.getElementById(id);
 const clean=s=>String(s??"").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const dateTime=ms=>{try{return ms?new Date(ms).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short",timeZone:"Australia/Sydney"}):"Not recorded"}catch(e){return "Not recorded"}};
-const statusName=s=>({open:"Open",inprogress:"In progress",progress:"In progress",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
+const statusName=s=>({open:"Open",inprogress:"In progress",progress:"In progress",done:"Completed",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
 const pdfName=s=>clean(s||"Project").replace(/[^a-z0-9_-]+/gi,"_").slice(0,65);
 const getJsPdf=()=>window.jspdf&&window.jspdf.jsPDF;
 function projectSnapshot(){
@@ -124,14 +124,15 @@ async function overviewImage(plan,taskList){
  }catch(e){return base}
 }
 
-async function loadPortrait(){
+async function loadAsset(path){
  try{
-  const res=await fetch("./lukasz-portrait.png",{cache:"force-cache"});
+  const res=await fetch(path,{cache:"force-cache"});
   if(!res.ok)return null;const blob=await res.blob();
   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)});
   return imageJpeg(data);
  }catch(e){return null}
 }
+const loadPortrait=()=>loadAsset("./lukasz-portrait.png");
 async function makeReport(rows,options){
  const Pdf=getJsPdf();if(!Pdf)return alert("PDF generator did not load. Check your internet connection, refresh and try again.");
  const shot=projectSnapshot();if(!shot||!rows.length)return;
@@ -139,7 +140,7 @@ async function makeReport(rows,options){
  const old=button?.textContent;if(button){button.disabled=true;button.textContent="Generating PDF…"}
  try{
   // Capture a stable snapshot of the chosen tasks before any async image work.
-  const selectedRows=rows.map(({plan,task})=>({plan:{name:plan.name,image:plan.image},task:JSON.parse(JSON.stringify(task))}));
+  const selectedRows=rows.map(({plan,task})=>({plan:{id:plan.id,name:plan.name,image:plan.image},task:JSON.parse(JSON.stringify(task))}));
   const p={title:shot.p.title,client:shot.p.client,site:shot.p.site,service:shot.p.service,projectCode:shot.p.projectCode,projectNotes:shot.p.projectNotes};
   const reportNumber="UC-MAP-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-6)+Math.random().toString(36).slice(2,4).toUpperCase();
   const doc=new Pdf({orientation:"portrait",unit:"mm",format:"a4",compress:true});
@@ -166,7 +167,7 @@ async function makeReport(rows,options){
   function textBlock(s,size=9,indent=0,color=dark,lineHeight=4.7){
    if(!clean(s))return;
    const rows=lines(s,C-indent,size);doc.setFont("helvetica","normal");doc.setFontSize(size);doc.setTextColor(...color);
-   for(const line of rows){ensure(lineHeight+1);doc.text(line,L+indent,y);y+=lineHeight}y+=2;
+   for(const line of rows){ensure(lineHeight+1);doc.setFont("helvetica","normal");doc.setFontSize(size);doc.setTextColor(...color);doc.text(line,L+indent,y);y+=lineHeight}y+=2;
   }
   function labelValue(label,val){
    if(!clean(val))return;
@@ -181,26 +182,141 @@ async function makeReport(rows,options){
    ensure(h+6);
    doc.addImage(img.data,"JPEG",L,y,w,h,undefined,"FAST");y+=h+5;return h;
   }
-  // Cover page
+  // Quote-inspired cover: actual URBANCARE wordmark, document details and a compact project register.
   newPage();
-  doc.setFont("helvetica","bold");doc.setFontSize(29);doc.setTextColor(...dark);doc.text("URBANCARE",L,34);
-  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...muted);doc.text("EXTERIOR PROPERTY CARE",L,41);
-  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...dark);doc.text(reportNumber,W-R,34,{align:"right"});
-  doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...dark);
-  const ttl=lines(options.title||"Task report",C,18);doc.text(ttl,L,62);y=62+ttl.length*9+10;
-  doc.setFillColor(245,246,243);doc.roundedRect(L,y,C,59,3,3,"F");y+=9;
-  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(...dark);
-  const met=[["PROJECT",p.title],["CLIENT / VENUE",p.client],["SITE",p.site],["SERVICE",p.service],["REFERENCE",p.projectCode]].filter(x=>clean(x[1]));
-  for(const [label,val] of met){doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(...muted);doc.text(label,L+7,y);doc.setFont("helvetica","normal");doc.setTextColor(...dark);doc.setFontSize(9);const one=lines(val,C-54,9);doc.text(one[0]||"",L+47,y);y+=10;if(y>150)break}
-  y=Math.max(y+17,167);line();
-  section("Report overview");
-  textBlock("This report documents "+selectedRows.length+" selected task"+(selectedRows.length===1?"":"s")+" from the project records, including observations, checklists, photographic evidence and marked plan locations.",10);
-  if(clean(options.workScope)){section("Scope of work");textBlock(options.workScope,9)}
-  if(clean(options.result)){section("Completion / result");textBlock(options.result,9)}
-  if(clean(options.followup)){section("Recommended follow-up");textBlock(options.followup,9)}
-  ensure(20);doc.setFillColor(...lime);doc.roundedRect(L,y,60,22,2,2,"F");doc.setTextColor(...dark);doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text(String(selectedRows.length),L+7,y+11);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("TASKS",L+26,y+11);y+=32;
-  section("Task register");
-  for(const {plan,task} of selectedRows){ensure(9);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...dark);const desc="#"+task.number+"  "+(task.title||"New observation");const wrap=lines(desc,C-39,8.5);doc.text(wrap[0].slice(0,95),L,y);doc.setFont("helvetica","normal");doc.setTextColor(...muted);doc.text(statusName(task.status),W-R,y,{align:"right"});y+=6}
+  const green=[41,73,55],sage=[234,240,233],rule=[207,220,208],ink=[32,36,33],quiet=[96,112,101];
+  const gap=8,half=(C-gap)/2;
+  const brand=await loadAsset("./urbancare-wordmark.png");
+  if(brand){
+   const logoW=Math.min(75,19*brand.w/brand.h),logoH=logoW*brand.h/brand.w;
+   doc.addImage(brand.data,"JPEG",L,12,logoW,logoH,undefined,"FAST");
+  }else{
+   doc.setFont("helvetica","bold");doc.setFontSize(24);doc.setTextColor(...ink);doc.text("URBANCARE",L,25);
+  }
+  doc.setFont("helvetica","normal");doc.setFontSize(8.2);doc.setTextColor(...quiet);
+  doc.text("EXTERIOR PROPERTY CARE",L,34);
+  doc.setFontSize(8);doc.text("urbancare.au  |  service@urbancare.au",L,39);
+
+  // The report type sits opposite the wordmark, like in the quote template.
+  doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(...green);
+  const reportTitle=lines(options.title||"Project task report",half-2,15);
+  reportTitle.forEach((t,i)=>doc.text(t,W-R,18+i*6.1,{align:"right"}));
+  let headY=18+(reportTitle.length-1)*6.1+7;
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(...ink);
+  doc.text(reportNumber,W-R,headY,{align:"right"});
+  doc.setFontSize(8);doc.setTextColor(...quiet);
+  doc.text("Issued "+new Date().toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric",timeZone:"Australia/Sydney"}),W-R,headY+5,{align:"right"});
+  y=Math.max(46,headY+12);
+  doc.setDrawColor(...rule);doc.setLineWidth(.55);doc.line(L,y,W-R,y);doc.setLineWidth(.2);
+  y+=10;
+
+  function coverLabel(label,x,at){
+   doc.setFont("helvetica","bold");doc.setFontSize(7.8);doc.setTextColor(...quiet);doc.text(label,x,at);
+  }
+  function coverHeading(label){
+   ensure(13);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(...green);doc.text(label,L,y);y+=6.5;
+  }
+  coverLabel("PROJECT",L,y);y+=7;
+  doc.setFont("helvetica","bold");doc.setTextColor(...ink);
+  const projectTitle=lines(p.title||"Untitled project",C,18);
+  projectTitle.forEach(t=>{ensure(8);doc.text(t,L,y);y+=7.4});
+  y+=3;
+
+  // Two columns with wrapping and variable row heights; no fixed-height metadata box.
+  for(const pair of [
+   [["CLIENT / VENUE",p.client],["SITE",p.site]],
+   [["SERVICE",p.service],["REFERENCE",p.projectCode]]
+  ]){
+   const cells=pair.map(([label,value])=>{
+    doc.setFont("helvetica","normal");
+    return {label,rows:lines(clean(value)||"Not provided",half-2,10)};
+   });
+   // Paginate exceptionally long metadata without clipping or losing text.
+   let offset=0,remaining=Math.max(...cells.map(c=>c.rows.length));
+   while(remaining>0){
+    ensure(17);
+    const take=Math.min(remaining,Math.max(1,Math.floor((275-y-8)/4.8)));
+    cells.forEach((cell,i)=>{
+     const x=L+i*(half+gap);
+     if(offset===0||cell.rows.length>offset)coverLabel(cell.label+(offset?" (CONT.)":""),x,y);
+     doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(...ink);
+     cell.rows.slice(offset,offset+take).forEach((t,j)=>doc.text(t,x,y+6+j*4.8));
+    });
+    y+=8+take*4.8;offset+=take;remaining-=take;
+    if(remaining>0)newPage();
+   }
+  }
+  y+=2;ensure(15);doc.setDrawColor(...rule);doc.line(L,y,W-R,y);y+=10;
+  coverHeading("Report overview");
+  textBlock("This report records the selected project tasks, including observations, checklists, photographic evidence and marked plan locations.",9.5,0,ink,4.8);
+
+  // All metrics refer only to the task selection, including single-task exports.
+  const counts={Completed:0,"In progress":0,Open:0,Other:0};
+  for(const {task} of selectedRows){
+   const state=statusName(task.status);
+   if(Object.prototype.hasOwnProperty.call(counts,state))counts[state]++;else counts.Other++;
+  }
+  const metrics=[["TASKS INCLUDED",selectedRows.length],["COMPLETED",counts.Completed],["IN PROGRESS",counts["In progress"]],["OPEN",counts.Open]];
+  if(counts.Other)metrics.push(["OTHER",counts.Other]);
+  ensure(28);
+  const metricW=C/metrics.length;
+  doc.setFillColor(...sage);doc.rect(L,y,C,23,"F");
+  doc.setFillColor(...green);doc.rect(L,y,1.3,23,"F");
+  metrics.forEach(([label,n],i)=>{
+   const x=L+i*metricW+5;
+   if(i){doc.setDrawColor(...rule);doc.line(L+i*metricW,y+4,L+i*metricW,y+19)}
+   doc.setFont("helvetica","bold");doc.setFontSize(7.1);doc.setTextColor(...quiet);doc.text(label,x,y+7.5);
+   doc.setFontSize(17);doc.setTextColor(...green);doc.text(String(n),x,y+17.8);
+  });
+  y+=33;
+
+  for(const [heading,value] of [["Scope of work",options.workScope],["Completion / result",options.result],["Recommended follow-up",options.followup]]){
+   if(clean(value)){coverHeading(heading);textBlock(value,9,0,ink,4.8)}
+  }
+
+  // Register: repeat the section and column headers whenever it continues onto another page.
+  const numX=L+3,taskX=L+20,statusX=W-R-3,statusW=36;
+  function registerHeader(continued=false,minRowH=13){
+   ensure(16+minRowH);
+   coverHeading(continued?"Task register (continued)":"Task register");
+   doc.setFillColor(...sage);doc.rect(L,y,C,9,"F");
+   doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...green);
+   doc.text("NO.",numX,y+5.8);doc.text("TASK / PLAN",taskX,y+5.8);doc.text("STATUS",statusX,y+5.8,{align:"right"});
+   y+=9;
+  }
+  let registerStarted=false;
+  for(const {plan,task} of selectedRows){
+   doc.setFont("helvetica","bold");
+   const taskLines=lines(task.title||"New observation",C-65,9.5);
+   doc.setFont("helvetica","normal");
+   const planLines=clean(plan.name)?lines(plan.name,C-65,8):[];
+   const state=statusName(task.status),stateLines=lines(state,statusW,8.5);
+   const rowH=Math.max(13,5+taskLines.length*4.6+planLines.length*4+2,5+stateLines.length*4.4);
+   if(!registerStarted){registerHeader(false,rowH);registerStarted=true}
+   else if(y+rowH>277){newPage();registerHeader(true,rowH)}
+   // Task titles are bounded by the app; wrap long text instead of silently cutting it off.
+   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...ink);doc.text("#"+safe(task.number),numX,y+5.4);
+   doc.setFontSize(9.5);
+   taskLines.forEach((t,j)=>doc.text(t,taskX,y+5.4+j*4.6));
+   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(...quiet);
+   planLines.forEach((t,j)=>doc.text(t,taskX,y+5.4+taskLines.length*4.6+j*4));
+   const stateColor=state==="Completed"?[41,95,63]:state==="In progress"?[125,86,25]:quiet;
+   doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...stateColor);
+   stateLines.forEach((t,j)=>doc.text(t,statusX,y+5.4+j*4.4,{align:"right"}));
+   y+=rowH;doc.setDrawColor(...rule);doc.line(L,y,W-R,y);
+  }
+  // If a short register leaves enough space, include a marked plan preview on the cover.
+  // Never create another page solely for this optional preview.
+  const firstPlan=selectedRows[0].plan;
+  if(page===1&&firstPlan.image&&selectedRows.every(row=>row.plan.id===firstPlan.id&&row.plan.image===firstPlan.image)&&277-y>=54){
+   const markedPlan=await overviewImage(firstPlan,selectedRows.map(row=>row.task));
+   if(markedPlan){
+    y+=9;coverHeading(selectedRows.length===1?"Task location on plan":"Task locations on plan");
+    const maxH=Math.min(63,275-y),w=Math.min(C,maxH*markedPlan.w/markedPlan.h),h=w*markedPlan.h/markedPlan.w;
+    doc.addImage(markedPlan.data,"JPEG",L+(C-w)/2,y,w,h,undefined,"FAST");
+    y+=h+2;
+   }
+  }
   // Each task begins on a fresh page, with an evidence timeline and plan location.
   for(const {plan,task} of selectedRows){
    newPage();
