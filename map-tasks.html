@@ -604,8 +604,9 @@ function save(){
  snapshot.updated=Date.now();
  const job=saveChain.catch(()=>{}).then(async()=>{
   // A previous save for this project may have advanced the cloud revision.
-  const freshVersion=window.UCMapCloud?.getVersion?.(target.id);
-  if(Number.isInteger(freshVersion))snapshot.__cloudVersion=freshVersion;
+  // Only use the revision actually opened or saved on THIS device.
+  // Never borrow a newer remote revision, as that could overwrite work from another device.
+  if(Number.isInteger(target.__cloudVersion))snapshot.__cloudVersion=target.__cloudVersion;
   try{
    savingCount++;
    await dbPut(snapshot);
