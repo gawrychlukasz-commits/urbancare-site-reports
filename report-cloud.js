@@ -162,6 +162,7 @@ async function downloadArchivePdf(item){
  link.href=url;link.download=String(item.report_number||item.title||"URBANCARE_Report").replace(/[^a-z0-9_-]/gi,"_")+".pdf";document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
-window.UCCloud={init,connect,isConnected,archivePdf,listReports,openPdf,renderArchive};
+async function signOut(){if(client){await client.auth.signOut();user=null;status("Cloud archive signed out");await renderArchive()}}
+window.UCCloud={init,connect,isConnected,archivePdf,listReports,openPdf,renderArchive,signOut};
 document.addEventListener("DOMContentLoaded",()=>void init());
 })();
