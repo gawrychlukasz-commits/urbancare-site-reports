@@ -1,0 +1,160 @@
+/* URBANCARE phone-first layout for Map & Tasks V3.
+   Loaded after desktop styles; only applies to small touch screens. */
+.mobile-bottom-nav,.mobile-more-sheet,.mobile-task-tabs,.mobile-action-fab,.mobile-task-camera{display:none}
+@media (max-width: 760px){
+  :root{font-size:15px}
+  html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+  body{overflow-x:hidden}
+  button,input,select,textarea{font-size:16px}
+  input,select,textarea{max-width:100%}
+  button,.btn{touch-action:manipulation}
+  .hidden{display:none!important}
+  .shell{padding:12px 12px calc(108px + env(safe-area-inset-bottom))!important;max-width:100%;min-width:0}
+  .top{padding:12px 15px;gap:10px;align-items:center;flex-wrap:wrap}
+  .brand{font-size:21px;letter-spacing:-.035em}
+  .brand small{font-size:8px}
+  .top .actions{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .top .actions .btn{min-height:38px;font-size:11px!important;padding:7px 10px}
+  .top .back{font-size:12px}
+  .project-home{padding:0}
+  .home-title{margin:8px 0 18px;padding-bottom:15px;align-items:flex-start;gap:12px}
+  .home-title h1{font-size:34px;margin:5px 0 3px}
+  .home-title p{font-size:13px}
+  .home-title #homeNewProject{min-height:45px}
+  .home-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin-bottom:14px}
+  .home-tools .home-search{grid-column:1/-1}
+  .home-tools input,.home-tools select{width:100%;min-height:47px;font-size:16px}
+  .project-cards{grid-template-columns:1fr;gap:10px}
+  .project-card{min-height:119px;padding:15px 16px;border-radius:11px}
+  .project-card h2{font-size:17px;margin-right:45px}
+  .project-card .sub{font-size:12px}
+  .project-card .favorite{min-width:44px;min-height:44px;top:7px;right:8px}
+  .home-disclaimer{font-size:12px;margin:18px 0}
+  #projectWorkspace>.headerline{margin:0 0 7px;display:flex;gap:8px;align-items:flex-start}
+  #workspaceTitle{font-size:27px;overflow-wrap:anywhere;line-height:1.15}
+  #workspaceSubtitle{font-size:12px}
+  #projectWorkspace>.headerline .eyebrow{font-size:9px}
+  #projectWorkspace>.headerline>.actions{gap:7px;margin-top:7px;flex-wrap:wrap}
+  #projectWorkspace>.headerline>.actions .btn{font-size:11px;padding:8px 11px;min-height:39px}
+  #projectWorkspace>.notice{font-size:11px;line-height:1.5;margin:8px 0 13px;padding:9px 11px}
+  .project-inside,.plan-open .project-inside,body.plan-open .project-inside{display:block!important;margin:0!important;grid-template-columns:1fr!important}
+  .inside-nav{display:none!important}
+  .inside-main{padding:0;min-width:0}
+  .plan-controlbar{gap:9px;padding-bottom:12px}
+  .plan-controlbar .actions{display:flex;width:100%;gap:8px;flex-wrap:wrap}
+  .plan-controlbar #newPlanButton{flex:1;min-height:47px}
+  .plan-controlbar #newFolderButton{min-height:47px}
+  .plan-controlbar #planSearch{flex:1;min-width:110px;min-height:45px;font-size:16px}
+  .plan-controlbar #planFolderFilter{flex:1;min-width:115px;min-height:45px;font-size:14px}
+  .plan-controlbar #togglePlanView{min-height:45px}
+  .folder-trail{padding:12px 0}
+  .plan-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .plan-card{min-height:160px;border-radius:9px}
+  .plan-thumbnail{height:127px}
+  .plan-card-info{font-size:13px;padding:10px}
+  .plan-bubble{font-size:12px}
+  .library-heading h2,.settings-heading h2{font-size:25px}
+  .library-heading{gap:10px}.library-heading .btn{min-height:44px}
+  .asset-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .asset-card>img{aspect-ratio:1}
+  .report-task-row{min-height:65px;padding:10px}
+  .report-task-row input{width:22px;min-height:22px;height:22px}
+  .report-task-open{padding:10px 2px;min-height:44px}
+  .report-tasks-heading h2{font-size:25px}
+  .report-tasks-heading .actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+  .report-tasks-heading .btn{font-size:12px;min-height:46px}
+  .report-task-toolbar{gap:10px}
+  .report-task-toolbar .btn{width:100%;margin:0;min-height:45px}
+  .settings-fields{grid-template-columns:1fr;padding:15px}
+  .settings-field.settings-wide{grid-column:1}
+  .settings-card-title{padding:14px}
+  .plan-editor-bar{gap:8px!important;align-items:center!important;margin:0 0 8px!important;padding:8px 0!important}
+  .plan-editor-bar>strong{font-size:17px!important;line-height:1.25;overflow-wrap:anywhere}
+  .plan-editor-bar #backToPlans{min-height:45px}
+  .plan-editor-bar .actions{width:100%!important;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;gap:8px;padding:3px 0 7px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .plan-editor-bar .actions .btn{flex:none;white-space:nowrap;min-height:43px;padding:8px 13px}
+  body.plan-open .shell{padding-left:9px!important;padding-right:9px!important}
+  #planEditor .workspace{display:block!important}
+  #planEditor .drawing-panel{min-height:0!important;padding:11px 10px 12px!important;display:flex;flex-direction:column}
+  #planEditor .drawing-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+  #planEditor .drawing-head h2{font-size:15px;margin:0}
+  #planEditor .drawing-head p{display:none}
+  #planEditor .drawing-head .btn{padding:8px 12px;min-height:40px}
+  #planEditor #tools{position:relative!important;top:auto!important;left:auto!important;right:auto!important;order:2;display:flex!important;flex-direction:row!important;justify-content:flex-start;align-items:center;width:100%!important;height:56px!important;min-height:56px;padding:5px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap;gap:5px!important;margin:9px 0 0!important;border-radius:8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  #planEditor #tools button.btn{flex:0 0 44px!important;min-width:44px!important;max-width:44px!important;width:44px!important;min-height:44px!important;max-height:44px!important;height:44px!important;font-size:0!important}
+  #planEditor #tools .btn span{font-size:22px!important}
+  #planEditor #tools .divider{flex:0 0 1px!important;height:29px!important;width:1px!important;margin:0 5px!important;border-top:0;border-left:1px solid #777}
+  #planEditor #tools #zoomLabel{flex:0 0 43px;font-size:11px!important;width:43px!important;color:#fff}
+  #planEditor .stage-outer{order:1;min-height:300px!important;max-height:65dvh;overflow:auto!important;display:flex;align-items:center;justify-content:center;padding:8px!important;background:#eeeeec}
+  #planEditor .stage{flex:0 0 auto;margin:auto;max-width:none}
+  #planEditor .toolhint{order:3;margin:7px 0 0;font-size:11px}
+  #planEditor .side{position:static!important;max-height:none!important;margin:10px 0 0;padding:12px!important;display:none}
+  body.plan-mobile-task-list #planEditor .side{display:block!important}
+  body.plan-mobile-task-list #planEditor .maparea{display:none}
+  body.plan-mobile-task-list #planEditor .workspace{display:block}
+  #planEditor .side #tasks .taskitem{min-height:56px;padding:12px}
+  body.plan-tasks-hidden #planEditor .side{display:none!important}
+  .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:85;display:flex;align-items:stretch;justify-content:space-around;height:calc(65px + env(safe-area-inset-bottom));padding:4px 8px calc(5px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #ddd;box-shadow:0 -4px 18px #0000000d}
+  .mobile-bottom-nav button{border:0;background:none;color:#555;display:grid;justify-items:center;align-content:center;gap:2px;flex:1;min-width:0;font-size:10px;font-weight:550;min-height:49px;padding:2px;border-radius:8px}
+  .mobile-bottom-nav button>span:first-child{font-size:23px;line-height:1.1}
+  .mobile-bottom-nav button.active{color:#111;background:#ebffc5}
+  .mobile-bottom-nav button:focus-visible{outline:2px solid #111}
+  .mobile-bottom-nav button:disabled{opacity:.4}
+  .mobile-action-fab{display:flex;position:fixed;z-index:84;right:15px;bottom:calc(78px + env(safe-area-inset-bottom));align-items:center;gap:9px;background:#d8ff00;border:1px solid #161616;color:#111;box-shadow:0 3px 15px #0002;border-radius:28px;min-height:50px;padding:9px 17px;font-size:13px;font-weight:700}
+  .mobile-action-fab:active{transform:scale(.98)}
+  .mobile-action-fab.hidden{display:none!important}
+  .mobile-more-sheet{display:block;position:fixed;inset:0;z-index:140;background:#0009}
+  .mobile-more-sheet.hidden{display:none!important}
+  .mobile-more-inner{position:absolute;bottom:0;left:0;right:0;background:#fff;border-radius:18px 18px 0 0;padding:15px 15px calc(26px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #0002}
+  .mobile-more-title{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}
+  .mobile-more-title h2{font-size:19px;margin:0}
+  .mobile-more-title button{width:43px;height:43px;border:0;background:#f0f0ee;border-radius:50%;font-size:25px}
+  .mobile-more-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .mobile-more-options button{background:#f6f6f4;border:1px solid #ddd;border-radius:10px;min-height:60px;padding:10px;text-align:left;font-size:14px}
+  .mobile-more-options button:active{background:#d8ff00}
+  .task-modal{padding:0!important;align-items:stretch!important}
+  .task-modal-window{width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+  .task-modal-top{min-height:57px;flex:0 0 57px;padding:8px 14px!important}
+  .task-modal-top strong{font-size:17px}
+  .task-modal-close{min-width:44px;min-height:44px}
+  .mobile-task-tabs{display:flex;flex:0 0 49px;background:#fff;border-bottom:1px solid #ddd;padding:4px 9px;gap:8px}
+  .mobile-task-tabs button{flex:1;background:#f5f5f3;border:0;border-radius:7px;font-size:13px;font-weight:600;min-height:39px}
+  .mobile-task-tabs button.active{background:#d8ff00;color:#111}
+  .task-modal-columns{display:block!important;flex:1 1 auto!important;min-height:0!important;overflow:hidden!important}
+  .task-modal-main{display:flex!important;flex-direction:column!important;max-height:none!important;height:100%!important;min-height:0!important;overflow:hidden!important}
+  .task-modal-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+  .task-modal-attributes{display:none!important;height:100%!important;max-height:none!important;min-height:0!important;overflow-y:auto!important;padding:16px!important;border:0!important}
+  .task-modal-window.mobile-tab-details .task-modal-main{display:none!important}
+  .task-modal-window.mobile-tab-details .task-modal-attributes{display:block!important}
+  .task-modal-name{padding:16px 15px}
+  .task-modal-name h2{font-size:22px}
+  .task-modal-section{padding:17px 15px}
+  .task-section-title h3{font-size:17px}
+  .activity-entry img{max-width:100%!important;max-height:none!important;object-fit:contain}
+  .task-docked-composer{padding:9px 10px calc(9px + env(safe-area-inset-bottom))!important;position:relative;box-shadow:0 -3px 15px #00000008}
+  .task-composer-row{display:flex!important;gap:6px!important;align-items:flex-end}
+  .task-docked-composer .activity-compose{min-width:0!important;flex:1}
+  .task-docked-composer .activity-compose textarea{min-height:45px!important;max-height:99px;font-size:16px!important;padding:10px!important}
+  .task-docked-composer .activity-compose button{padding:9px 12px;min-height:45px!important;font-size:13px}
+  .task-docked-composer .task-attach-wrap{flex:0 0 43px}
+  .task-docked-composer .task-attach-wrap #taskAttachMenuButton{width:43px;height:45px}
+  .task-photo-phase{max-width:64px!important;min-width:54px;font-size:11px!important;height:45px!important;padding:2px}
+  .task-composer-notice{display:none}
+  .task-modal-attributes #taskEditor input,.task-modal-attributes #taskEditor select,.task-modal-attributes #taskEditor textarea{min-height:45px!important;font-size:16px}
+  .task-mini-plan{max-height:240px}
+  .report-builder-overlay{padding:0!important}
+  .report-builder-window{height:100dvh!important;max-height:100dvh!important;width:100%!important;border-radius:0!important}
+  .report-builder-body{padding:17px!important}
+  .report-builder-top,.report-builder-bottom{padding:12px 15px!important}
+  .report-builder-bottom .btn{min-height:47px;width:100%}
+  .report-builder-bottom .muted{font-size:11px}
+  body.task-modal-open .mobile-bottom-nav,body.task-modal-open .mobile-action-fab{display:none!important}
+  body.plan-focus .mobile-bottom-nav{display:flex!important}
+  body.plan-focus .shell{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+}
+@media(min-width:761px){
+  .mobile-bottom-nav,.mobile-more-sheet,.mobile-task-tabs,.mobile-action-fab{display:none!important}
+}
+@media print{
+ .mobile-bottom-nav,.mobile-more-sheet,.mobile-task-tabs,.mobile-action-fab,.mobile-task-camera{display:none!important}
+}
