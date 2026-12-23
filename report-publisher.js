@@ -9,7 +9,7 @@ async function publishReport(kind){
  const btn=$(completion?"tcPublishCloud":"inspectionPublishCloud");
  if(btn?.disabled)return;
  const original=btn.textContent;btn.disabled=true;btn.textContent="Preparing PDF…";
- let stage;
+ let stage,wrapper;
  try{
   if(!window.UCCloud)throw Error("Cloud library did not load.");
   await window.UCCloud.init();
@@ -25,9 +25,10 @@ async function publishReport(kind){
   const photos=[...paper.querySelectorAll("img")];
   await Promise.all(photos.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve})));
   if(photos.some(img=>!img.naturalWidth))throw Error("Some images are missing. Review the report photographs first.");
+  wrapper=document.createElement("div");wrapper.style.cssText="position:fixed;left:-20000px;top:0;z-index:-1;width:790px;height:auto;overflow:visible;pointer-events:none";
   stage=document.createElement("div");stage.className="uc-publish-stage";
   stage.appendChild(paper.firstElementChild.cloneNode(true));
-  document.body.append(stage);
+  wrapper.append(stage);document.body.append(wrapper);
   const filename="URBANCARE_"+basename(data.number)+"_"+basename(data.client)+".pdf";
   btn.textContent="Building report PDF…";
   const pdf=await window.html2pdf().set({
@@ -51,7 +52,7 @@ async function publishReport(kind){
   alert("Report saved in the private URBANCARE archive and downloaded.\nIt is now visible in the Reports register on BPL.");
   await window.UCCloud.renderArchive();
  }catch(e){alert("Report was not published: "+e.message)}
- finally{stage?.remove();btn.disabled=false;btn.textContent=original}
+ finally{wrapper?.remove();btn.disabled=false;btn.textContent=original}
 }
 document.addEventListener("DOMContentLoaded",()=>{
  $("inspectionPublishCloud")?.addEventListener("click",()=>publishReport("inspection"));
