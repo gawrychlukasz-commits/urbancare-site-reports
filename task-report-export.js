@@ -1,0 +1,220 @@
+/* URBANCARE Map & Tasks — client PDF reports, local trial.
+   Reads only the current project in browser memory. No network upload or email.
+   jsPDF UMD is loaded separately by the HTML page. */
+(function(){
+"use strict";
+const byId=id=>document.getElementById(id);
+const clean=s=>String(s??"").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
+const dateTime=ms=>{try{return ms?new Date(ms).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short",timeZone:"Australia/Sydney"}):"Not recorded"}catch(e){return "Not recorded"}};
+const statusName=s=>({open:"Open",inprogress:"In progress",progress:"In progress",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
+const pdfName=s=>clean(s||"Project").replace(/[^a-z0-9_-]+/gi,"_").slice(0,65);
+const getJsPdf=()=>window.jspdf&&window.jspdf.jsPDF;
+function projectSnapshot(){
+ if(!window.project)return null;
+ if(typeof window.collect==="function")window.collect();
+ const p=window.project;
+ return {p,rows:(p.plans||[]).flatMap(plan=>(plan.tasks||[]).map(task=>({plan,task,key:plan.id+"|"+task.id})))};
+}
+function startControls(){
+ const open=byId("openProjectReportBuilder");
+ if(open)open.addEventListener("click",()=>showBuilder());
+ const all=byId("exportAllTasksPdf");
+ if(all)all.addEventListener("click",()=>exportAll());
+ const single=byId("exportSingleTaskPdf");
+ if(single)single.addEventListener("click",()=>exportSingle());
+ const selectAll=byId("reportSelectAll");
+ if(selectAll)selectAll.addEventListener("change",()=>{
+  document.querySelectorAll(".report-task-select").forEach(c=>c.checked=selectAll.checked);
+  refreshSelectionCount();
+ });
+ const selected=byId("exportSelectedTasksPdf");
+ if(selected)selected.addEventListener("click",()=>exportSelected());
+ const builder=byId("projectReportBuilder");
+ byId("closeProjectReportBuilder")?.addEventListener("click",()=>builder?.classList.add("hidden"));
+ builder?.addEventListener("click",e=>{if(e.target===builder)builder.classList.add("hidden")});
+ document.addEventListener("change",e=>{if(e.target.matches(".report-task-select"))refreshSelectionCount()});
+}
+function refreshSelectionCount(){
+ const all=[...document.querySelectorAll(".report-task-select")];
+ const chosen=all.filter(e=>e.checked).length;
+ if(byId("selectedTasksCount"))byId("selectedTasksCount").textContent=chosen+" selected";
+ if(byId("exportSelectedTasksPdf"))byId("exportSelectedTasksPdf").disabled=!chosen;
+ if(byId("reportSelectAll"))byId("reportSelectAll").checked=all.length>0&&chosen===all.length;
+}
+function rowMap(){
+ const shot=projectSnapshot();return shot?shot.rows:[];
+}
+function selectedRows(){
+ const keys=new Set([...document.querySelectorAll(".report-task-select:checked")].map(el=>el.value));
+ return rowMap().filter(row=>keys.has(row.key));
+}
+function showBuilder(){
+ const shot=projectSnapshot();if(!shot)return alert("Open a project first.");
+ const body=byId("reportBuilderList");
+ if(!body)return;
+ body.replaceChildren();
+ for(const row of shot.rows){
+  const label=document.createElement("label");label.className="report-picker-row";
+  const cb=document.createElement("input");cb.type="checkbox";cb.value=row.key;cb.className="report-builder-select";cb.checked=true;
+  const text=document.createElement("span");text.textContent="#"+row.task.number+" · "+(row.task.title||"New observation")+" · "+row.plan.name;
+  const badge=document.createElement("small");badge.textContent=statusName(row.task.status);
+  label.append(cb,text,badge);body.append(label);
+ }
+ if(!shot.rows.length)body.textContent="No tasks in this project.";
+ byId("projectReportBuilder").classList.remove("hidden");
+ byId("reportBuilderTitle").textContent=shot.p.title||"Project report";
+ byId("reportBuilderCount").textContent=shot.rows.length+" tasks available";
+}
+async function exportBuilder(){
+ const chosen=new Set([...document.querySelectorAll(".report-builder-select:checked")].map(el=>el.value));
+ const rows=rowMap().filter(x=>chosen.has(x.key));
+ if(!rows.length)return alert("Select at least one task.");
+ const title=clean(byId("reportCustomTitle")?.value)||"Project task report";
+ await makeReport(rows,{title,scope:"selection"});
+}
+async function exportSelected(){const rows=selectedRows();if(!rows.length)return alert("Select one or more tasks using the checkboxes.");await makeReport(rows,{title:"Selected task report",scope:"selection"})}
+async function exportAll(){const rows=rowMap();if(!rows.length)return alert("There are no tasks to report.");await makeReport(rows,{title:"Project task report",scope:"project"})}
+async function exportSingle(){
+ const shot=projectSnapshot();if(!shot)return alert("Open a project first.");
+ const id=window.selected;
+ const found=shot.rows.find(r=>r.task.id===id&&(r.plan.id===window.openedPlanId||!window.openedPlanId));
+ if(!found)return alert("Open the task you want to export.");
+ await makeReport([found],{title:"Task #"+found.task.number+" report",scope:"task"});
+}
+async function imageJpeg(data){
+ if(!data||typeof data!=="string"||!/^data:image\//.test(data))return null;
+ return await new Promise(resolve=>{
+  const img=new Image();img.onload=()=>{
+   try{const max=1400,k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*k));canvas.height=Math.max(1,Math.round(img.naturalHeight*k));
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    resolve({data:canvas.toDataURL("image/jpeg",0.83),w:canvas.width,h:canvas.height});
+   }catch(e){resolve(null)}
+  };img.onerror=()=>resolve(null);img.src=data;
+ });
+}
+async function locationImage(plan,task){
+ const base=await imageJpeg(plan.image);if(!base)return null;
+ try{
+  const img=new Image();img.src=base.data;await img.decode();
+  const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const ctx=c.getContext("2d");
+  ctx.drawImage(img,0,0);const x=Math.max(0,Math.min(1,Number(task.x)||0))*c.width,y=Math.max(0,Math.min(1,Number(task.y)||0))*c.height;
+  const r=Math.max(10,Math.min(c.width,c.height)*0.023);
+  ctx.fillStyle="#d8ff00";ctx.strokeStyle="#181818";ctx.lineWidth=Math.max(2,r*0.18);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#111";ctx.font="bold "+Math.round(r)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(task.number),x,y);
+  return{data:c.toDataURL("image/jpeg",0.82),w:c.width,h:c.height};
+ }catch(e){return base}
+}
+async function makeReport(rows,options){
+ const Pdf=getJsPdf();if(!Pdf)return alert("PDF generator did not load. Check your internet connection, refresh and try again.");
+ const shot=projectSnapshot();if(!shot||!rows.length)return;
+ const button=byId(options.scope==="task"?"exportSingleTaskPdf":options.scope==="project"?"exportAllTasksPdf":"exportSelectedTasksPdf");
+ const old=button?.textContent;if(button){button.disabled=true;button.textContent="Generating PDF…"}
+ try{
+  // Capture a stable snapshot of the chosen tasks before any async image work.
+  const selectedRows=rows.map(({plan,task})=>({plan:{name:plan.name,image:plan.image},task:JSON.parse(JSON.stringify(task))}));
+  const p={title:shot.p.title,client:shot.p.client,site:shot.p.site,service:shot.p.service,projectCode:shot.p.projectCode,projectNotes:shot.p.projectNotes};
+  const doc=new Pdf({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  const W=210,H=297,L=18,R=18,C=W-L-R;let y=0,page=0;
+  const dark=[21,21,21],muted=[105,105,105],lime=[216,255,0];
+  function safe(s){return clean(s).replace(/[^\x20-\x7e\u00a0-\u00ff]/g,ch=>({"—":"-","–":"-","•":"-","’":"'","“":'"',"”":'"',"✓":"Yes"}[ch]||" "))}
+  function lines(s,width,size=9){doc.setFontSize(size);return doc.splitTextToSize(safe(s)||"—",width)}
+  function footer(){
+   doc.setDrawColor(220);doc.line(L,282,W-R,282);
+   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(...muted);
+   doc.text("URBANCARE  /  EXTERIOR PROPERTY CARE",L,289);
+   doc.text("Client report · "+new Date().toLocaleDateString("en-AU",{timeZone:"Australia/Sydney"}),W/2,289,{align:"center"});
+   doc.text(String(page),W-R,289,{align:"right"});
+  }
+  function newPage(){
+   if(page)footer();
+   else page=0;
+   if(page)doc.addPage();
+   page++;y=19;
+   doc.setFillColor(...lime);doc.rect(0,0,W,3,"F");
+  }
+  function ensure(height=15){if(y+height>277)newPage()}
+  function section(name){ensure(14);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(...dark);doc.text(safe(name).toUpperCase(),L,y);y+=7}
+  function textBlock(s,size=9,indent=0,color=dark,lineHeight=4.7){
+   if(!clean(s))return;
+   const rows=lines(s,C-indent,size);doc.setFont("helvetica","normal");doc.setFontSize(size);doc.setTextColor(...color);
+   for(const line of rows){ensure(lineHeight+1);doc.text(line,L+indent,y);y+=lineHeight}y+=2;
+  }
+  function labelValue(label,val){
+   if(!clean(val))return;
+   ensure(13);doc.setTextColor(...muted);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text(safe(label).toUpperCase(),L,y);y+=5;
+   textBlock(val,9);
+  }
+  function line(){ensure(3);doc.setDrawColor(220);doc.line(L,y,W-R,y);y+=7}
+  function picture(img,maxW,maxH){
+   if(!img)return 0;
+   const ratio=img.w/img.h;
+   const w=Math.min(maxW,maxH*ratio),h=w/ratio;
+   ensure(h+6);
+   doc.addImage(img.data,"JPEG",L,y,w,h,undefined,"FAST");y+=h+5;return h;
+  }
+  // Cover page
+  newPage();
+  doc.setFont("helvetica","bold");doc.setFontSize(29);doc.setTextColor(...dark);doc.text("URBANCARE",L,34);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...muted);doc.text("EXTERIOR PROPERTY CARE",L,41);
+  doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...dark);
+  const ttl=lines(options.title||"Task report",C,18);doc.text(ttl,L,62);y=62+ttl.length*9+10;
+  doc.setFillColor(245,246,243);doc.roundedRect(L,y,C,59,3,3,"F");y+=9;
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(...dark);
+  const met=[["PROJECT",p.title],["CLIENT / VENUE",p.client],["SITE",p.site],["SERVICE",p.service],["REFERENCE",p.projectCode]].filter(x=>clean(x[1]));
+  for(const [label,val] of met){doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(...muted);doc.text(label,L+7,y);doc.setFont("helvetica","normal");doc.setTextColor(...dark);doc.setFontSize(9);const one=lines(val,C-54,9);doc.text(one[0]||"",L+47,y);y+=10;if(y>150)break}
+  y=Math.max(y+17,167);line();
+  section("Report overview");
+  textBlock("This report documents "+selectedRows.length+" selected task"+(selectedRows.length===1?"":"s")+" from the project records, including observations, checklists, photographic evidence and marked plan locations.",10);
+  ensure(20);doc.setFillColor(...lime);doc.roundedRect(L,y,60,22,2,2,"F");doc.setTextColor(...dark);doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text(String(selectedRows.length),L+7,y+11);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("TASKS",L+26,y+11);y+=32;
+  section("Task register");
+  for(const {plan,task} of selectedRows){ensure(9);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...dark);const desc="#"+task.number+"  "+(task.title||"New observation");const wrap=lines(desc,C-39,8.5);doc.text(wrap[0].slice(0,95),L,y);doc.setFont("helvetica","normal");doc.setTextColor(...muted);doc.text(statusName(task.status),W-R,y,{align:"right"});y+=6}
+  // Each task begins on a fresh page, with an evidence timeline and plan location.
+  for(const {plan,task} of selectedRows){
+   newPage();
+   doc.setFillColor(...lime);doc.roundedRect(L,y,27,13,2,2,"F");doc.setTextColor(...dark);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("#"+String(task.number),L+5,y+8.7);
+   doc.setFont("helvetica","bold");doc.setFontSize(14);
+   const tlines=lines(task.title||"New observation",C-35,14);
+   doc.text(tlines,L+35,y+6);y+=Math.max(19,tlines.length*6+7);
+   line();
+   labelValue("Plan",plan.name);
+   const info=["Status: "+statusName(task.status),"Priority: "+clean(task.priority||"Normal"),"Inspection category: "+clean(task.category||"General observation")];
+   textBlock(info.join("   |   "),8.3,0,muted);
+   if(clean(task.notes)){section("Observation / scope");textBlock(task.notes,9)}
+   const marked=await locationImage(plan,task);
+   if(marked){section("Location on plan");picture(marked,104,76)}
+   if((task.checklist||[]).length){section("Checklist");for(const item of task.checklist){ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...dark);textBlock((item.done?"[x] ":"[ ] ")+clean(item.text),9)}}
+   const events=[...(task.activity||[])];
+   if(task.photo)events.push({id:"legacy",type:"photo",image:task.photo,text:"Original task photo",created:task.created||0});
+   events.sort((a,b)=>(a.created||0)-(b.created||0));
+   if(events.length){
+    section("Task activity");
+    for(const ev of events){
+     const type=ev.type==="note"?"COMMENT":ev.type==="photo"?"PHOTO":ev.type==="video"?"VIDEO":ev.type==="file"?"ATTACHMENT":ev.type==="link"?"LINK":"ACTIVITY";
+     ensure(12);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...dark);doc.text(type,L,y);
+     doc.setFont("helvetica","normal");doc.setTextColor(...muted);doc.setFontSize(7.5);doc.text(safe(dateTime(ev.created)),W-R,y,{align:"right"});y+=5.5;
+     if(ev.text)textBlock(ev.text,9);
+     if(ev.type==="link"&&ev.url)textBlock(ev.url,8,0,muted);
+     if(ev.type==="file"||ev.type==="video")textBlock((ev.fileName||"Attached media")+" (original attachment retained in project)",8,0,muted);
+     if(ev.type==="photo"&&ev.image){const image=await imageJpeg(ev.image);picture(image,126,94)}
+     ensure(5);doc.setDrawColor(232);doc.line(L,y,W-R,y);y+=7;
+    }
+   }else{section("Task activity");textBlock("No comments or photographs recorded.",9,0,muted)}
+  }
+  footer();
+  const filename="URBANCARE_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
+  doc.save(filename);
+ }catch(error){console.error("URBANCARE report export failed",error);alert("Could not create the PDF: "+(error.message||error))}
+ finally{if(button){button.disabled=false;button.textContent=old}}
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ startControls();
+ byId("builderExportPdf")?.addEventListener("click",async()=>{
+  const checked=new Set([...document.querySelectorAll(".report-builder-select:checked")].map(x=>x.value));
+  const rows=rowMap().filter(x=>checked.has(x.key));
+  if(!rows.length)return alert("Choose at least one task.");
+  await makeReport(rows,{title:clean(byId("reportCustomTitle")?.value)||"Project task report",scope:"selection"});
+ });
+});
+window.URBANCARE_REPORTS={showBuilder,exportAll,exportSelected,exportSingle,refreshSelectionCount,makeReport};
+})();
