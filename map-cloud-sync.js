@@ -190,7 +190,7 @@ async function uploadLocal(){
  const {data,error}=await client.from("map_projects").select("id,version").limit(500);
  if(error)throw Error("Cannot verify existing cloud projects: "+error.message);
  const cloud=new Set((data||[]).map(x=>x.id));
- const eligible=local.filter(p=>p?.id&&Array.isArray(p.plans)&&!cloud.has(p.id));
+ const eligible=local.filter(p=>p?.id&&(Array.isArray(p.plans)||p.image||Array.isArray(p.tasks))&&!cloud.has(p.id));
  if(!eligible.length){alert("No unuploaded local projects found on this device.");return}
  if(!confirm("Upload "+eligible.length+" local project(s) to the secure cloud workspace? This keeps all local backups. Existing cloud projects will not be replaced."))return;
  const button=$("mapCloudUploadLocal");if(button)button.disabled=true;
@@ -199,6 +199,7 @@ async function uploadLocal(){
   for(const p of eligible){
    updateLabel("Uploading project "+(done+1)+"/"+eligible.length+": "+(p.title||"Untitled"));
    versions.delete(p.id);
+   if(typeof migratePlans==="function")migratePlans(p);
    try{await put(p);done++}catch(e){failed.push((p.title||p.id)+": "+e.message)}
   }
   await window.UCMapCloud.refreshScreen();
