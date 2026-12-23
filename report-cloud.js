@@ -27,7 +27,7 @@ async function connect(){
    dialog=document.createElement("div");dialog.id="ucCloudLogin";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Connect URBANCARE private report archive");
    dialog.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px";
    const form=document.createElement("form");form.id="ucCloudLoginForm";form.style.cssText="background:#fff;color:#151515;width:min(100%,410px);border-radius:12px;padding:27px;display:grid;gap:13px;box-shadow:0 16px 80px #0005";
-   form.innerHTML='<h2 style="margin:0;font-size:22px">Connect report archive</h2><p style="margin:0;font-size:13px;color:#666">Use your URBANCARE owner login to securely publish reports to Reports and BPL.</p><label style="font-size:12px">Email<input name="email" type="email" required autocomplete="username" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><label style="font-size:12px">Password<input name="password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><p id="ucCloudLoginError" role="alert" style="color:#a22;min-height:18px;margin:0;font-size:12px"></p><div style="display:flex;gap:9px"><button type="submit" style="background:#111;color:#fff;border:1px solid #111;padding:11px 16px;border-radius:6px;cursor:pointer">Sign in</button><button type="button" id="ucCloudCancel" style="background:#fff;color:#111;border:1px solid #999;padding:11px 16px;border-radius:6px;cursor:pointer">Cancel</button></div>';
+   form.innerHTML='<h2 style="margin:0;font-size:22px">Connect report archive</h2><p style="margin:0;font-size:13px;color:#666">Use your assigned URBANCARE email and password. Access is limited to projects you own or have been assigned.</p><label style="font-size:12px">Email<input name="email" type="email" required autocomplete="username" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><label style="font-size:12px">Password<input name="password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><p id="ucCloudLoginError" role="alert" style="color:#a22;min-height:18px;margin:0;font-size:12px"></p><div style="display:flex;gap:9px"><button type="submit" style="background:#111;color:#fff;border:1px solid #111;padding:11px 16px;border-radius:6px;cursor:pointer">Sign in</button><button type="button" id="ucCloudCancel" style="background:#fff;color:#111;border:1px solid #999;padding:11px 16px;border-radius:6px;cursor:pointer">Cancel</button></div>';
    dialog.append(form);document.body.append(dialog);
   }
   const form=dialog.querySelector("form"),error=dialog.querySelector("#ucCloudLoginError"),cancel=dialog.querySelector("#ucCloudCancel");
@@ -50,7 +50,14 @@ async function archivePdf(blob,details){
  if(!(blob instanceof Blob)||blob.type!=="application/pdf")return{saved:false,reason:"No PDF document was generated."};
  if(blob.size>50*1024*1024)return{saved:false,reason:"PDF exceeds the 50 MB archive limit."};
  const identifier=crypto.randomUUID();
- const pdfPath=user.id+"/"+identifier+".pdf";
+ let reportOwner=user.id;
+ const mapProject=details.source==="map_tasks"&&/^[a-f0-9-]{36}$/i.test(details.projectId||"");
+ if(mapProject){
+  const {data:p,error:e}=await client.from("map_projects").select("owner_id").eq("id",details.projectId).single();
+  if(e||!p?.owner_id)throw Error("Cannot identify the project owner for this report.");
+  reportOwner=p.owner_id;
+ }
+ const pdfPath=mapProject?reportOwner+"/"+details.projectId+"/"+identifier+".pdf":reportOwner+"/"+identifier+".pdf";
  const {error:uploadError}=await client.storage.from("site-report-pdfs").upload(pdfPath,blob,{contentType:"application/pdf",upsert:false});
  if(uploadError)throw new Error("PDF upload failed: "+uploadError.message);
  // Link to a BPL client only when exactly one existing client name matches.
@@ -65,7 +72,7 @@ async function archivePdf(blob,details){
   }
  }
  const input={
-  owner_id:user.id,client_id:clientId,source:details.source==="map_tasks"?"map_tasks":"reports",
+  owner_id:reportOwner,client_id:clientId,source:details.source==="map_tasks"?"map_tasks":"reports",
   source_report_id:String(details.sourceReportId||identifier),
   report_number:String(details.reportNumber||"").slice(0,120),
   project_id:String(details.projectId||"").slice(0,120)||null,
