@@ -36,6 +36,10 @@
   #projectWorkspace>.headerline .eyebrow{font-size:9px}
   #projectWorkspace>.headerline>.actions{gap:7px;margin-top:7px;flex-wrap:wrap}
   #projectWorkspace>.headerline>.actions .btn{font-size:11px;padding:8px 11px;min-height:39px}
+  /* Project operations live in the mobile bottom navigation / More sheet. */
+  #projectWorkspace>.headerline>.actions{display:none}
+  #projectWorkspace>.headerline{padding-bottom:9px;border-bottom:1px solid #e0e0e0}
+
   #projectWorkspace>.notice{font-size:11px;line-height:1.5;margin:8px 0 13px;padding:9px 11px}
   .project-inside,.plan-open .project-inside,body.plan-open .project-inside{display:block!important;margin:0!important;grid-template-columns:1fr!important}
   .inside-nav{display:none!important}
@@ -87,6 +91,10 @@
   #planEditor #tools #zoomLabel{flex:0 0 43px;font-size:11px!important;width:43px!important;color:#fff}
   #planEditor .stage-outer{order:1;min-height:300px!important;max-height:65dvh;overflow:auto!important;display:flex;align-items:center;justify-content:center;padding:8px!important;background:#eeeeec}
   #planEditor .stage{flex:0 0 auto;margin:auto;max-width:none}
+  #planEditor .pin{width:41px;height:41px}
+  #planEditor .pin span{font-size:14px}
+  #planEditor .stage:not(.draw-cursor){touch-action:pan-x pan-y}
+
   #planEditor .toolhint{order:3;margin:7px 0 0;font-size:11px}
   #planEditor .side{position:static!important;max-height:none!important;margin:10px 0 0;padding:12px!important;display:none}
   body.plan-mobile-task-list #planEditor .side{display:block!important}
@@ -123,6 +131,11 @@
   .task-modal-columns{display:block!important;flex:1 1 auto!important;min-height:0!important;overflow:hidden!important}
   .task-modal-main{display:flex!important;flex-direction:column!important;max-height:none!important;height:100%!important;min-height:0!important;overflow:hidden!important}
   .task-modal-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+  .task-modal-scroll{display:flex;flex-direction:column}
+  .task-modal-scroll .task-modal-name{order:0}
+  .task-modal-scroll .task-activity-section{order:1}
+  .task-modal-scroll>section:not(.task-activity-section){order:2}
+
   .task-modal-attributes{display:none!important;height:100%!important;max-height:none!important;min-height:0!important;overflow-y:auto!important;padding:16px!important;border:0!important}
   .task-modal-window.mobile-tab-details .task-modal-main{display:none!important}
   .task-modal-window.mobile-tab-details .task-modal-attributes{display:block!important}
@@ -149,6 +162,9 @@
   .report-builder-bottom .btn{min-height:47px;width:100%}
   .report-builder-bottom .muted{font-size:11px}
   body.task-modal-open .mobile-bottom-nav,body.task-modal-open .mobile-action-fab{display:none!important}
+  .mobile-bottom-nav.keyboard-open,.mobile-action-fab.keyboard-open{display:none!important}
+  .mobile-more-options button:disabled{opacity:.35}
+
   body.plan-focus .mobile-bottom-nav{display:flex!important}
   body.plan-focus .shell{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
 }
