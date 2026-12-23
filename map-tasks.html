@@ -589,7 +589,7 @@ async function choose(id){
  clearTimeout(saveTimer);if(project)await save();
  project=all.find(p=>p.id===id)||blankProject();if(project.__cloudOnly&&window.UCMapCloud?.isActive()){project=await window.UCMapCloud.open(id)}migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
  $('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;
- $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;showWorkspace();showProjectSection('plans');renderPlanLibrary();
+ $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();
 }
 
 function migratePlans(p){
@@ -653,6 +653,8 @@ function showProjectSection(name){
  if(name==='tasks')renderAllTasks();
  if(['photos','files','specs','forms'].includes(name))renderProjectCollection(name);
  refreshProjectCounts();
+ window.UCMapPeople?.updatePermissions();
+ if(name==='settings')window.UCMapPeople?.loadPeople();
 }
 $('settingsBackPlans').onclick=async()=>{await save();showProjectSection('plans')};
 document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
@@ -877,6 +879,7 @@ function render(){
 }
 let movingPin=null;
 function relocateTaskPin(task,point){
+ if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can move existing task pins.');return}
  if(!project||!task)return;
  task.x=Math.max(0,Math.min(1,point.x));
  task.y=Math.max(0,Math.min(1,point.y));
@@ -1020,6 +1023,7 @@ function renderModalExtras(){
   feed.append(row);
  }
  if(!activities.length){const p=document.createElement('p');p.className='muted';p.textContent='No activity yet. Add a note or photos below.';feed.append(p)}
+ window.UCMapPeople?.updatePermissions();
 }
 $('addChecklistItem').onclick=()=>{
  const t=selectedTask();if(!t)return;
@@ -1094,15 +1098,23 @@ async function addLocalAttachments(inputId,type){
 $('activityVideoInput').onchange=()=>addLocalAttachments('activityVideoInput','video');
 $('activityFileInput').onchange=()=>addLocalAttachments('activityFileInput','file');
 
-function editTask(key,value){const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
+function editTask(key,value){if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can edit existing task details. You can add comments and photos.');return}const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
 for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
 $('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,1300);renderDetail();renderModalExtras();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
 $('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();renderModalExtras();scheduleSave()};
 $('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;closeTaskModal();render();scheduleSave()};
 $('taskFilter').onchange=renderTasks;
 function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
-function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();$('taskTitle').focus()}
-function setTool(name){tool=name;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
+function addTask(point){
+ const restricted=window.UCMapPeople?.isRestricted();
+ let title='New observation';
+ if(restricted){const entered=prompt('Task title / observation location:');if(!entered?.trim())return;title=entered.trim().slice(0,150)}
+ let number=Math.max(0,...project.tasks.map(t=>t.number))+1;
+ const task={id:uuid(),number,x:point.x,y:point.y,title,status:'open',priority:'normal',category:'',notes:'',photo:''};
+ project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();
+ if(!restricted)$('taskTitle').focus();
+}
+function setTool(name){if(window.UCMapPeople?.isRestricted()&&!['pin','select'].includes(name)){alert('Your User role cannot edit the plan or existing pins.');return}tool=name;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
  $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||'';renderPins()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 const stage=$('stage');stage.style.touchAction='pan-x pan-y';
