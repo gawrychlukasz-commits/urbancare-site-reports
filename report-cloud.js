@@ -21,12 +21,28 @@ function init(){
 async function connect(){
  await init();if(!client)return alert("Supabase could not load. Check your connection and refresh.");
  if(user){if(confirm("Cloud is connected as "+user.email+". Sign out?"))await client.auth.signOut();return}
- const email=prompt("Sign in to the URBANCARE private report archive.\nEnter your owner account email:");if(!email)return;
- const password=prompt("Enter the password for your URBANCARE Supabase owner account:");if(password===null)return;
- const {data,error}=await client.auth.signInWithPassword({email:email.trim(),password});
- if(error){alert("Cloud sign-in failed: "+error.message);return}
- user=data.user;
- status("Cloud connected · "+(user.email||"Owner"));await renderArchive();
+ return new Promise(resolve=>{
+  let dialog=document.getElementById("ucCloudLogin");
+  if(!dialog){
+   dialog=document.createElement("div");dialog.id="ucCloudLogin";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Connect URBANCARE private report archive");
+   dialog.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px";
+   const form=document.createElement("form");form.id="ucCloudLoginForm";form.style.cssText="background:#fff;color:#151515;width:min(100%,410px);border-radius:12px;padding:27px;display:grid;gap:13px;box-shadow:0 16px 80px #0005";
+   form.innerHTML='<h2 style="margin:0;font-size:22px">Connect report archive</h2><p style="margin:0;font-size:13px;color:#666">Use your URBANCARE owner login to securely publish reports to Reports and BPL.</p><label style="font-size:12px">Email<input name="email" type="email" required autocomplete="username" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><label style="font-size:12px">Password<input name="password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #bbb;border-radius:5px"></label><p id="ucCloudLoginError" role="alert" style="color:#a22;min-height:18px;margin:0;font-size:12px"></p><div style="display:flex;gap:9px"><button type="submit" style="background:#111;color:#fff;border:1px solid #111;padding:11px 16px;border-radius:6px;cursor:pointer">Sign in</button><button type="button" id="ucCloudCancel" style="background:#fff;color:#111;border:1px solid #999;padding:11px 16px;border-radius:6px;cursor:pointer">Cancel</button></div>';
+   dialog.append(form);document.body.append(dialog);
+  }
+  const form=dialog.querySelector("form"),error=dialog.querySelector("#ucCloudLoginError"),cancel=dialog.querySelector("#ucCloudCancel");
+  dialog.style.display="flex";error.textContent="";form.elements.password.value="";
+  function close(){dialog.style.display="none";form.onsubmit=null;cancel.onclick=null;resolve(!!user)}
+  cancel.onclick=close;
+  form.onsubmit=async e=>{
+   e.preventDefault();const btn=form.querySelector('[type="submit"]');btn.disabled=true;error.textContent="Signing in…";
+   try{
+    const {data,error:authError}=await client.auth.signInWithPassword({email:form.elements.email.value.trim(),password:form.elements.password.value});
+    if(authError)throw authError;user=data.user;status("Cloud connected · "+(user.email||"Owner"));void renderArchive();close();
+   }catch(err){error.textContent=err.message||"Login failed"}finally{btn.disabled=false}
+  };
+  form.elements.email.focus();
+ });
 }
 function isConnected(){return!!(client&&user)}
 async function archivePdf(blob,details){
