@@ -242,6 +242,21 @@ async function makeReport(rows,options){
   footer();
   const filename="URBANCARE_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
   doc.save(filename);
+  if(window.UCCloud?.isConnected()){
+   try{
+    const result=await window.UCCloud.archivePdf(doc.output("blob"),{
+     source:"map_tasks",sourceReportId:(shot.p.id||"project")+":"+crypto.randomUUID(),
+     projectId:shot.p.id,title:options.title||"Project task report",
+     reportNumber:"UC-MAP-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-6),
+     clientName:p.client,site:p.site,service:p.service,status:"final",
+     taskCount:selectedRows.length,taskNumbers:selectedRows.map(x=>x.task.number)
+    });
+    if(!result.saved)alert("PDF downloaded, but not archived: "+result.reason);
+   }catch(error){alert("PDF downloaded. Cloud archive failed: "+error.message+"\\nUse the downloaded PDF as your backup.");}
+  }else{
+   const note=document.querySelector("[data-cloud-status]");
+   if(note)note.textContent="PDF downloaded locally. Connect archive to sync future reports to BPL.";
+  }
  }catch(error){console.error("URBANCARE report export failed",error);alert("Could not create the PDF: "+(error.message||error))}
  finally{if(button){button.disabled=false;button.textContent=old}}
 }
