@@ -14,7 +14,7 @@ function init(){
   const {data}=await client.auth.getUser();user=data?.user||null;
   client.auth.onAuthStateChange((event,session)=>{user=session?.user||null;status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");void renderArchive()});
   status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");
-  await renderArchive();return client;
+  queueMicrotask(()=>void renderArchive());return client;
  })().catch(error=>{status("Cloud unavailable: "+error.message);return null});
  return ready;
 }
