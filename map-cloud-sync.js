@@ -264,7 +264,9 @@ function setup(){
  $("mapCloudUploadLocal")?.addEventListener("click",()=>uploadLocal().catch(e=>alert("Upload failed: "+e.message)));
  $("mapCloudLocalMode")?.addEventListener("click",()=>localMode().catch(e=>alert(e.message)));
  $("mapCloudSyncNow")?.addEventListener("click",()=>syncNow().catch(e=>alert("Cloud sync failed: "+e.message)));
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemote().catch(()=>{})});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkRemote().catch(()=>{});if(active&&document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
+ window.addEventListener("online",()=>{if(active){checkRemote().catch(()=>{});if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
+ window.setInterval(()=>{if(active&&!document.hidden){if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{});else checkRemote().catch(()=>{})}},45000);
  $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
 }
 window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup};
