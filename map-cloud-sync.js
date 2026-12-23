@@ -1,0 +1,236 @@
+/* URBANCARE Map & Tasks — live shared project storage.
+   Authenticated Supabase, optimistic concurrency, private image/file bucket.
+   Local IndexedDB is retained as an independent safety backup.
+*/
+(function(){
+"use strict";
+const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
+const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
+const bucket="map-project-files";
+let client=null,user=null,active=false,loading=false;
+const versions=new Map(),mediaCache=new Map(),pending=new Set();
+const $=id=>document.getElementById(id);
+const updateLabel=(message,level)=>{
+ const bar=$("mapCloudStatus"),state=$("mapCloudMode");
+ if(bar)bar.textContent=message;
+ if(state){state.textContent=active?"● CLOUD WORKSPACE":"○ LOCAL DEVICE";state.dataset.mode=active?"cloud":"local"}
+ const button=$("mapCloudConnect");
+ if(button)button.textContent=active?"Cloud: "+(user?.email||"Connected"):"Connect cloud";
+ $("mapCloudUploadLocal")?.classList.toggle("hidden",!active);
+ $("mapCloudLocalMode")?.classList.toggle("hidden",!active);
+ $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
+};
+async function ready(){
+ if(!window.supabase?.createClient){updateLabel("Cloud connection library unavailable; local data retained.");return false}
+ if(!client)client=window.supabase.createClient(supabaseUrl,publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+ const {data,error}=await client.auth.getUser();
+ if(error){updateLabel("Cloud sign-in required. Local backups remain available.");return false}
+ user=data?.user||null;return !!user;
+}
+async function initialize(){
+ if(loading)return false;loading=true;
+ try{
+  if(!await ready()){active=false;updateLabel("Local projects only. Connect cloud to work across phone and computer.");return false}
+  active=true;updateLabel("Cloud connected. Projects and attachments sync with Supabase.");
+  return true;
+ }finally{loading=false}
+}
+async function connect(){
+ if(!await initialize()){
+  if(!window.UCCloud?.connect){alert("Login service unavailable. Refresh this page and try again.");return false}
+  await window.UCCloud.connect();
+  if(!await initialize())return false;
+ }
+ await window.UCMapCloud.refreshScreen();
+ return true;
+}
+function localAll(){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction("projects").objectStore("projects").getAll();
+  req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+ });
+}
+function localPut(p){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction("projects","readwrite").objectStore("projects").put(p);
+  req.onsuccess=resolve;req.onerror=()=>reject(req.error);
+ });
+}
+function localDelete(id){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction("projects","readwrite").objectStore("projects").delete(id);
+  req.onsuccess=resolve;req.onerror=()=>reject(req.error);
+ });
+}
+function dataBytes(dataUrl){
+ const match=/^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(dataUrl);
+ if(!match)throw Error("Invalid attachment content");
+ const mime=match[1]||"application/octet-stream";
+ const bytes=match[2]?Uint8Array.from(atob(match[3]),ch=>ch.charCodeAt(0)):new TextEncoder().encode(decodeURIComponent(match[3]));
+ return {bytes,mime};
+}
+function extension(mime){
+ const common={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4","video/quicktime":"mov","video/webm":"webm","text/plain":"txt","application/zip":"zip"};
+ return common[mime]||"bin";
+}
+async function fileReference(value,projectId){
+ if(mediaCache.has(value))return mediaCache.get(value);
+ const {bytes,mime}=dataBytes(value);
+ if(bytes.byteLength>50*1024*1024)throw Error("File exceeds 50 MB cloud limit");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+ const path=user.id+"/"+projectId+"/"+hash+"."+extension(mime);
+ const {error}=await client.storage.from(bucket).upload(path,new Blob([bytes],{type:mime}),{contentType:mime,upsert:false});
+ if(error&&!/already exists|duplicate|409|conflict/i.test(String(error.message||"")+" "+String(error.statusCode||"")))throw Error("Attachment upload failed: "+error.message);
+ mediaCache.set(value,{_uc_media:path});return {_uc_media:path};
+}
+async function remoteDocument(p){
+ const value=JSON.parse(JSON.stringify(p));
+ delete value.__cloudVersion;delete value.__cloudOnly;delete value.__localOnly;
+ const traverse=async(node)=>{
+  if(typeof node==="string"&&/^data:[^,]+,/.test(node))return fileReference(node,p.id);
+  if(Array.isArray(node))return Promise.all(node.map(traverse));
+  if(node&&typeof node==="object"){
+   if(node._uc_media)return node;
+   for(const key of Object.keys(node))node[key]=await traverse(node[key]);
+  }
+  return node;
+ };
+ return traverse(value);
+}
+function toDataUri(blob){
+ return new Promise((resolve,reject)=>{
+  const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Unable to read downloaded attachment"));
+  r.readAsDataURL(blob);
+ });
+}
+async function hydrate(data){
+ const visit=async(node)=>{
+  if(Array.isArray(node))return Promise.all(node.map(visit));
+  if(node&&typeof node==="object"){
+   if(typeof node._uc_media==="string"){
+    const path=node._uc_media;
+    if(mediaCache.has(path))return mediaCache.get(path);
+    const {data:file,error}=await client.storage.from(bucket).download(path);
+    if(error)throw Error("Cannot download project photograph or file: "+error.message);
+    const uri=await toDataUri(file);
+    mediaCache.set(path,uri);mediaCache.set(uri,{_uc_media:path});
+    return uri;
+   }
+   for(const key of Object.keys(node))node[key]=await visit(node[key]);
+  }
+  return node;
+ };
+ return visit(data);
+}
+async function allProjects(){
+ if(!active)return localAll();
+ const {data,error}=await client.from("map_projects").select("id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
+ if(error)throw Error("Unable to list shared projects: "+error.message);
+ return (data||[]).map(row=>{
+  versions.set(row.id,row.version);
+  return{id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,
+   plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,
+   updated:Date.parse(row.updated_at)||0,created:0};
+ });
+}
+async function open(id){
+ if(!active)return null;
+ const {data,error}=await client.from("map_projects").select("doc,version").eq("id",id).single();
+ if(error)throw Error("Unable to open shared project: "+error.message);
+ const document=await hydrate(data.doc);
+ if(!document?.id||!Array.isArray(document.plans))throw Error("Shared project has invalid structure");
+ document.__cloudVersion=data.version;
+ versions.set(id,data.version);
+ await localPut(document); // Keep a full local safety copy.
+ return document;
+}
+async function put(p){
+ if(!active)return localPut(p);
+ // Preserve edited data locally before attempting any cloud request.
+ await localPut(p);
+ if(pending.has(p.id))throw Error("A cloud save is already in progress. Please try again.");
+ pending.add(p.id);
+ try{
+  const original=versions.get(p.id)||0;
+  const doc=await remoteDocument(p);
+  const {data,error}=await client.rpc("save_map_project",{
+   p_id:p.id,p_expected_version:original,p_doc:doc,
+   p_title:p.title||"Untitled project",p_client:p.client||"",p_site:p.site||"",
+   p_service:p.service||"",p_status:p.projectStatus||"current",
+   p_plan_count:p.plans?.length||0,p_task_count:(p.plans||[]).reduce((sum,x)=>sum+(x.tasks?.length||0),0)
+  });
+  if(error)throw Error("Cloud save failed: "+error.message);
+  if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
+  versions.set(p.id,Number(data));
+  p.__cloudVersion=Number(data);
+  updateLabel("Cloud saved ✓  "+new Date().toLocaleTimeString("en-AU",{hour:"2-digit",minute:"2-digit"}));
+  return data;
+ }catch(err){
+  updateLabel("Cloud sync failed — local safety copy retained. "+err.message,"error");
+  throw err;
+ }finally{pending.delete(p.id)}
+}
+async function remove(id){
+ if(!active)return localDelete(id);
+ const {error}=await client.from("map_projects").delete().eq("id",id);
+ if(error)throw Error("Cloud deletion failed: "+error.message);
+ versions.delete(id);
+ // Deliberately keep the local backup to avoid accidental permanent loss.
+}
+async function uploadLocal(){
+ if(!active){alert("Connect cloud first.");return}
+ const local=await localAll();
+ const {data,error}=await client.from("map_projects").select("id,version").limit(500);
+ if(error)throw Error("Cannot verify existing cloud projects: "+error.message);
+ const cloud=new Set((data||[]).map(x=>x.id));
+ const eligible=local.filter(p=>p?.id&&Array.isArray(p.plans)&&!cloud.has(p.id));
+ if(!eligible.length){alert("No unuploaded local projects found on this device.");return}
+ if(!confirm("Upload "+eligible.length+" local project(s) to the secure cloud workspace? This keeps all local backups. Existing cloud projects will not be replaced."))return;
+ const button=$("mapCloudUploadLocal");if(button)button.disabled=true;
+ let done=0;const failed=[];
+ try{
+  for(const p of eligible){
+   updateLabel("Uploading project "+(done+1)+"/"+eligible.length+": "+(p.title||"Untitled"));
+   versions.delete(p.id);
+   try{await put(p);done++}catch(e){failed.push((p.title||p.id)+": "+e.message)}
+  }
+  await window.UCMapCloud.refreshScreen();
+  alert(done+" project(s) uploaded to cloud."+ (failed.length?"\nNot uploaded:\n"+failed.join("\n"):"")+"\nLocal backups were not deleted.");
+ }finally{if(button)button.disabled=false}
+}
+async function refreshScreen(){
+ if(!active)return;
+ if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden")){
+  // Leave open edits intact; refresh listing and check revisions after returning to Projects.
+  updateLabel("Cloud connected. Return to Projects to refresh the shared list.");
+  return;
+ }
+ await reloadProjects();
+ updateLabel("Cloud connected · shared projects up to date");
+}
+async function localMode(){
+ if(typeof project!=="undefined"&&project)await save();
+ active=false;
+ project=null;
+ await reloadProjects();
+ showHome();
+ updateLabel("LOCAL BACKUP MODE. Changes here do not appear on other devices.");
+}
+async function cloudMode(){
+ if(!await initialize())return connect();
+ if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden"))await save();
+ project=null;await reloadProjects();showHome();
+}
+function setup(){
+ $("mapCloudConnect")?.addEventListener("click",async()=>{
+  try{
+   if(active){if(confirm("Cloud is already connected. Refresh the shared project list?"))await cloudMode();}
+   else await connect();
+  }catch(error){alert("Cloud connection failed: "+error.message)}
+ });
+ $("mapCloudUploadLocal")?.addEventListener("click",()=>uploadLocal().catch(e=>alert("Upload failed: "+e.message)));
+ $("mapCloudLocalMode")?.addEventListener("click",()=>localMode().catch(e=>alert(e.message)));
+ $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
+}
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,setup};
+})();
