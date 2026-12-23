@@ -282,6 +282,7 @@ async function localMode(){
 async function signOut(){
  if(!client)return;
  await client.auth.signOut();
+ try{await window.UCCloud?.signOut?.()}catch(e){/* Project sign-out has already revoked its own session. */}
  active=false;workspaceOwner=false;localAuthorized=false;user=null;
  roles.clear();owners.clear();versions.clear();
  project=null;
