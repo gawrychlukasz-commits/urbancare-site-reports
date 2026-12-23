@@ -7,7 +7,7 @@
 const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
-let client=null,user=null,active=false,loading=false;
+let client=null,user=null,active=false,loading=false,workspaceOwner=false;
 const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
 const $=id=>document.getElementById(id);
 const updateLabel=(message,level)=>{
@@ -16,7 +16,8 @@ const updateLabel=(message,level)=>{
  if(state){state.textContent=active?"● CLOUD WORKSPACE":"○ LOCAL DEVICE";state.dataset.mode=active?"cloud":"local"}
  const button=$("mapCloudConnect");
  if(button)button.textContent=active?"Cloud: "+(user?.email||"Connected"):"Connect cloud";
- $("mapCloudUploadLocal")?.classList.toggle("hidden",!active);
+ $("mapCloudUploadLocal")?.classList.toggle("hidden",!active||!workspaceOwner);
+ if($("homeNewProject"))$("homeNewProject").disabled=active&&!workspaceOwner;
  $("mapCloudSyncNow")?.classList.toggle("hidden",!active);
  $("mapCloudLocalMode")?.classList.toggle("hidden",!active);
  $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
@@ -130,6 +131,12 @@ async function hydrate(data){
  };
  return visit(data);
 }
+async function refreshWorkspaceOwner(){
+ if(!active||!user){workspaceOwner=false;return}
+ const {data,error}=await client.from('map_workspace_owners').select('user_id').eq('user_id',user.id).maybeSingle();
+ if(error)throw Error('Cannot verify workspace rights: '+error.message);
+ workspaceOwner=!!data;
+}
 async function refreshRoles(){
  if(!active||!user)return;
  const {data,error}=await client.from('map_project_members').select('project_id,role').eq('user_id',user.id);
@@ -140,7 +147,9 @@ function role(projectId){if(!active)return 'local';if(owners.get(projectId)===us
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
 async function allProjects(){
  if(!active)return localAll();
+ await refreshWorkspaceOwner();
  await refreshRoles();
+ updateLabel('Cloud connected · project-specific access enabled');
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to list shared projects: "+error.message);
  return (data||[]).map(row=>{
@@ -219,8 +228,8 @@ async function uploadLocal(){
  const {data,error}=await client.from("map_projects").select("id,version").limit(500);
  if(error)throw Error("Cannot verify existing cloud projects: "+error.message);
  const cloud=new Set((data||[]).map(x=>x.id));
+ if(!workspaceOwner)throw Error('Only the URBANCARE workspace owner can upload new projects');
  const eligible=local.filter(p=>p?.id&&(Array.isArray(p.plans)||p.image||Array.isArray(p.tasks))&&!cloud.has(p.id));
- if(eligible.length&&role(eligible[0].id)==='user')throw Error('Users cannot create projects');
  if(!eligible.length){alert("No unuploaded local projects found on this device.");return}
  if(!confirm("Upload "+eligible.length+" local project(s) to the secure cloud workspace? This keeps all local backups. Existing cloud projects will not be replaced."))return;
  const button=$("mapCloudUploadLocal");if(button)button.disabled=true;
@@ -293,5 +302,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,callUserAdmin};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,callUserAdmin};
 })();
