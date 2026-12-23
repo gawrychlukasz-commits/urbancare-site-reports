@@ -141,15 +141,15 @@ async function open(id){
  if(!document?.id||!Array.isArray(document.plans))throw Error("Shared project has invalid structure");
  document.__cloudVersion=data.version;
  versions.set(id,data.version);
- await localPut(document); // Keep a full local safety copy.
+ try{await localPut(document)}catch(error){updateLabel("Cloud project loaded. Device backup unavailable: "+error.message)}
  return document;
 }
 async function putImpl(p){
  if(!active)return localPut(p);
- // Preserve edited data locally before attempting any cloud request.
- await localPut(p);
+ // Preserve edited data locally before attempting cloud save, if space permits.
+ try{await localPut(p)}catch(error){updateLabel("Device backup unavailable; saving to cloud: "+error.message)}
  try{
-  const original=versions.get(p.id)||0;
+  const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:(versions.get(p.id)||0);
   const doc=await remoteDocument(p);
   const {data,error}=await client.rpc("save_map_project",{
    p_id:p.id,p_expected_version:original,p_doc:doc,
@@ -161,6 +161,7 @@ async function putImpl(p){
   if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
   versions.set(p.id,Number(data));
   p.__cloudVersion=Number(data);
+  try{await localPut(p)}catch(error){/* Cloud save succeeded; local device storage may be full. */}
   updateLabel("Cloud saved ✓  "+new Date().toLocaleTimeString("en-AU",{hour:"2-digit",minute:"2-digit"}));
   return data;
  }catch(err){
@@ -222,8 +223,8 @@ async function localMode(){
  updateLabel("LOCAL BACKUP MODE. Changes here do not appear on other devices.");
 }
 async function cloudMode(){
+ if(!active&&typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden"))await save();
  if(!await initialize())return connect();
- if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden"))await save();
  project=null;await reloadProjects();showHome();
 }
 function setup(){
