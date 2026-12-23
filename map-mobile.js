@@ -29,7 +29,7 @@ const title=element("div","mobile-more-title");
 title.append(element("h2","","Project tools"));
 const close=element("button","","×");close.type="button";close.setAttribute("aria-label","Close project tools");title.append(close);
 const options=element("div","mobile-more-options");
-for(const [label,action] of [["📷 Photos","photos"],["▤ Specifications","specs"],["♧ Files","files"],["▤ Checklists","forms"],["⚙ Settings","settings"],["↓ Generate PDF","report"],["⇩ Backup project","backup"],["☁ Cloud archive","cloud"],["↗ Original Reports","classic"]]){
+for(const [label,action] of [["📷 Photos","photos"],["▤ Specifications","specs"],["♧ Files","files"],["▤ Checklists","forms"],["⚙ Settings","settings"],["↓ Generate PDF","report"],["⇩ Export backup","backup"],["⇧ Import backup","import"],["☁ Cloud archive","cloud"],["↗ Original Reports","classic"]]){
  const button=element("button","",label);button.type="button";button.dataset.extraAction=action;options.append(button);
 }
 inner.append(title,options);sheet.append(inner);
@@ -117,7 +117,7 @@ function update(){
  fabIcon.textContent=icon;fabLabel.textContent=label;
  options.querySelectorAll("button").forEach(b=>{
   const action=b.dataset.extraAction;
-  b.disabled=!project&&!["cloud","classic"].includes(action);
+  b.disabled=!project&&!["cloud","classic","import"].includes(action);
  });
 }
 nav.addEventListener("click",event=>{
@@ -154,6 +154,7 @@ options.addEventListener("click",event=>{
  if(["photos","files","forms","specs","settings"].includes(action))section(action);
  else if(action==="report"){section("tasks");setTimeout(()=>$("openProjectReportBuilder")?.click(),80)}
  else if(action==="backup")$("downloadBackup")?.click();
+ else if(action==="import")$("importProject")?.click();
  else if(action==="cloud")document.querySelector(".top .actions button[title*='Connect owner']")?.click();
  else if(action==="classic")window.location.href="./";
  updateSoon();
