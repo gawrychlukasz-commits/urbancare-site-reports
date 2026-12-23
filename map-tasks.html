@@ -431,7 +431,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
  </div>
  <div class="settings-card" id="projectPeopleCard">
   <div class="settings-card-title"><div><h3>People &amp; project access</h3><p id="peopleRoleNotice" class="muted" style="font-size:12px;margin:6px 0 0">Admin can manage this project. Users can add tasks, photos and comments, without editing or deleting existing records.</p></div><span>TEAM</span></div>
-  <div class="people-actions"><button id="peopleAddBtn" type="button" class="btn">+ Add person</button><button id="peopleRefresh" type="button" class="btn outline">↻ Refresh</button><span id="peopleStatus" class="muted" role="status">Loading project team…</span></div>
+  <div class="people-actions"><button id="peopleAddBtn" type="button" class="btn">+ Add person</button><button id="peopleRefresh" type="button" class="btn outline">↻ Refresh</button><button id="peopleChangePassword" type="button" class="btn outline">Change my password</button><span id="peopleStatus" class="muted" role="status">Loading project team…</span></div>
   <div class="people-roster-head"><span>NAME / CONTACT</span><span>ROLE</span><span>ACTIONS</span></div>
   <div id="peopleMembers" class="people-member-list"></div>
   <p class="muted" style="font-size:11px">Access is assigned separately for each project. Temporary passwords are shown only when creating or resetting an account; existing passwords cannot be viewed.</p>
@@ -1224,4 +1224,12 @@ $('importProject').onchange=async e=>{const file=e.target.files[0];if(!file)retu
   <div class="people-dialog-buttons"><button id="peopleCopyCredentials" class="btn" type="button">Copy login details</button><button id="peopleCloseCredentials" class="btn outline" type="button">Done</button></div>
  </div>
 </div>
-<script src="./map-people.js?v=20261223a" defer></script></body></html>
+<div class="people-overlay hidden" id="peopleOwnPasswordDialog" role="dialog" aria-modal="true" aria-labelledby="peopleOwnPasswordHeading">
+<form class="people-dialog" id="peopleOwnPasswordForm">
+ <h2 id="peopleOwnPasswordHeading">Change my password</h2><p class="muted">Choose a new password to replace your temporary one. It is never displayed in the People directory.</p>
+ <label for="peopleOwnPassword">New password</label><input id="peopleOwnPassword" type="password" autocomplete="new-password" required minlength="12" placeholder="At least 12 characters">
+ <label for="peopleOwnPasswordConfirm">Confirm new password</label><input id="peopleOwnPasswordConfirm" type="password" autocomplete="new-password" required minlength="12">
+ <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
+ <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
+</form>
+</div><script src="./map-people.js?v=20261223b" defer></script></body></html>
