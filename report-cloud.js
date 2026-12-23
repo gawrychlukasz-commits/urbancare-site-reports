@@ -9,13 +9,13 @@ const status=(message)=>{for(const el of document.querySelectorAll("[data-cloud-
 function init(){
  if(ready)return ready;
  ready=(async()=>{
-  if(!window.supabase?.createClient){status("Cloud connection unavailable");return null}
+  if(!window.supabase?.createClient){status("Website connection unavailable");return null}
   client=window.supabase.createClient(URL,KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
   const {data}=await client.auth.getUser();user=data?.user||null;
   client.auth.onAuthStateChange((event,session)=>{user=session?.user||null;status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");void renderArchive()});
   status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");
   queueMicrotask(()=>void renderArchive());return client;
- })().catch(error=>{status("Cloud unavailable: "+error.message);return null});
+ })().catch(error=>{status("Website unavailable: "+error.message);return null}).then(result=>{if(!result)ready=null;return result});
  return ready;
 }
 async function connect(options={}){

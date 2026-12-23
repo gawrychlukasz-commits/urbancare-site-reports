@@ -369,6 +369,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back" href="./">← Back to Reports</a></div></header>
 <main class="shell">
  <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
+ <div id="createProjectDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="createProjectHeading"><form class="people-dialog" id="createProjectForm"><div class="people-dialog-top"><h2 id="createProjectHeading">New project</h2><button class="btn outline" type="button" id="createProjectCancel">Cancel</button></div><label for="createProjectName">Project name</label><input id="createProjectName" required maxlength="150" placeholder="Project name"><label for="createProjectClient">Client / venue</label><input id="createProjectClient" maxlength="150" list="clientList" placeholder="Client or venue"><label for="createProjectSite">Site</label><input id="createProjectSite" maxlength="150" placeholder="Site or address"><label for="createProjectService">Service</label><select id="createProjectService"></select><p id="createProjectError" class="people-error" role="alert"></p><button id="createProjectSubmit" class="btn" type="submit">Create project</button></form></div>
  <section id="projectHome" class="project-home hidden">
  <div class="home-title"><div><div class="eyebrow">URBANCARE REPORTS / PROJECTS</div><h1>Projects <span id="homeCount" class="muted"></span></h1><p>Site drawings, image markups and task records. Choose a project to continue.</p></div><button class="btn" type="button" id="homeNewProject">+ New project</button></div>
  <div class="home-tools"><div class="home-search"><label for="homeSearch">Search projects</label><input id="homeSearch" type="search" placeholder="Project, client, service or site"></div>
@@ -1214,12 +1215,29 @@ $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(pr
 for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{if(!project)return;const value=$(id).value;if(id==='projectTitle'&&!value.trim())return;project[id==='projectTitle'?'title':id]=value;if(id==='service'&&openedPlanId)renderDetail();if(['projectTitle','client','site'].includes(id))showWorkspaceHeader();scheduleSave()});
 $('projectTitle').addEventListener('blur',()=>{if(project&&!$('projectTitle').value.trim())$('projectTitle').value=project.title||'Untitled project'});
 $('client').addEventListener('change',applyClient);
-$('newProject').onclick=async()=>{
+$('newProject').onclick=()=>{
  if(!window.UCMapCloud?.canCreate())return alert('Only the workspace owner can create projects.');
- if(creatingProject)return;const title=prompt('Project name','');if(!title?.trim())return;
- creatingProject=true;
- try{if(project)await flushSave();const created=blankProject();created.title=title.trim().slice(0,150);await dbPut(created);await choose(created.id);state('Saved','saved')}
- catch(e){alert('Could not create project: '+e.message)}finally{creatingProject=false}
+ if(creatingProject)return;
+ const form=$('createProjectForm');form.reset();$('createProjectError').textContent='';
+ $('createProjectService').replaceChildren(...Object.keys(TYPES).map(t=>new Option(t,t)));
+ $('createProjectDialog').classList.remove('hidden');$('createProjectName').focus();
+};
+$('createProjectCancel').onclick=()=>{if(!creatingProject)$('createProjectDialog').classList.add('hidden')};
+$('createProjectForm').onsubmit=async e=>{
+ e.preventDefault();if(creatingProject)return;
+ if(!window.UCMapCloud?.canCreate())return;
+ const title=$('createProjectName').value.trim();if(!title)return;
+ creatingProject=true;$('createProjectSubmit').disabled=true;$('createProjectCancel').disabled=true;$('createProjectError').textContent='';
+ try{
+  if(project)await flushSave();
+  const created=blankProject();created.title=title.slice(0,150);
+  created.client=$('createProjectClient').value.trim();created.site=$('createProjectSite').value.trim();created.service=$('createProjectService').value;
+  // A project is created only after the database acknowledges it.
+  await dbPut(created);
+  $('createProjectDialog').classList.add('hidden');
+  try{await reloadProjects();await choose(created.id);state('Saved','saved')}catch(err){state('Project created. Return to Projects to open it.','saved');alert('Project saved online; could not open it yet: '+err.message)}
+ }catch(err){$('createProjectError').textContent=err.message}
+ finally{creatingProject=false;$('createProjectSubmit').disabled=false;$('createProjectCancel').disabled=false}
 };
 $('homeNewProject').onclick=()=> $('newProject').click();
 $('backToProjects').onclick=async()=>{try{if(project)await flushSave();await reloadProjects();project=null;openedPlanId=null;selected=null;showHome();state('Up to date','saved')}catch(e){alert('Could not return to Projects: '+e.message)}};
@@ -1263,8 +1281,18 @@ $('importProject').onchange=async e=>{
   if(first)await choose(first);state('Backup imported and saved','saved');
  }catch(err){alert('Could not import: '+err.message)}e.target.value='';
 };
-(async()=>{try{db=await openDB().catch(e=>{console.warn('Optional recovery storage unavailable',e);return null});initClients();await new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve()});if(!window.UCMapCloud)throw Error('Website project service unavailable. Refresh to retry.');window.UCMapCloud.setup();await window.UCMapCloud.initialize()}catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable'}})();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261223-online2" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261223-online2" defer></script><script src="./map-cloud-sync.js?v=20261223-online2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+// Register synchronously, before deferred scripts run. DOMContentLoaded waits for all defer scripts.
+document.addEventListener('DOMContentLoaded',async()=>{
+ try{
+  initClients();
+  if(!window.UCMapCloud)throw Error('Project service did not load. Try again.');
+  window.UCMapCloud.setup();
+  // Device recovery must never delay opening the website.
+  openDB().then(result=>{db=result;window.UCMapCloud.recoveryReady()}).catch(e=>console.warn('Optional recovery storage unavailable',e.message));
+  await window.UCMapCloud.initialize();
+ }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
+},{once:true});
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261224-stable1" defer></script><script src="./map-cloud-sync.js?v=20261224-stable1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. A new account receives a one-time temporary password.</p>
@@ -1295,4 +1323,4 @@ $('importProject').onchange=async e=>{
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261223-online2" defer></script></body></html>
+</div><script src="./map-people.js?v=20261224-stable1" defer></script></body></html>

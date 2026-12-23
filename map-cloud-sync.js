@@ -44,8 +44,8 @@ async function initialize(){
   updateLabel("Loading projects…");showGate("Loading projects…","Opening your projects.");
   if(!await ready()){active=false;workspaceOwner=false;user=null;updateLabel("");showGate("Sign in","Use your URBANCARE account on your phone or computer.",true);needsRetry=false;return false}
   active=true;needsRetry=false;
-  await reloadProjects();await recoveryButton();unlock();updateLabel("Up to date","saved");return true;
- }catch(error){needsRetry=true;updateLabel(error.message,"error");showGate("Unable to load projects","Check your internet connection. The website will retry automatically.");return false}
+  await reloadProjects();unlock();updateLabel("Up to date","saved");queueMicrotask(()=>void recoverDeviceProjects());return true;
+ }catch(error){active=false;needsRetry=true;updateLabel(error.message,"error");showGate("Unable to load projects",error.message+" — the website will retry automatically.");return false}
  finally{loading=false}
 }
 async function connect(){
@@ -68,8 +68,11 @@ function localGet(id){
 }
 function localPut(p){
  return new Promise((resolve,reject)=>{
-  if(!db)return reject(Error("Device recovery storage unavailable"));const tx=db.transaction("projects","readwrite");tx.objectStore("projects").put({...p,__accountId:user?.id});
-  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Recovery interrupted"));
+  if(!db)return reject(Error("Device recovery storage unavailable"));
+  const tx=db.transaction("projects","readwrite"),timer=setTimeout(()=>{try{tx.abort()}catch(e){}reject(Error("Device recovery storage timed out"))},4000);
+  const finish=(error)=>{clearTimeout(timer);error?reject(error):resolve()};
+  tx.oncomplete=()=>finish();tx.onerror=()=>finish(tx.error||Error("Recovery failed"));tx.onabort=()=>finish(tx.error||Error("Recovery interrupted"));
+  tx.objectStore("projects").put({...p,__accountId:user?.id});
  });
 }
 async function preserveRecovery(p,reason){
@@ -165,7 +168,7 @@ async function refreshRoles(){
 function role(projectId){if(!active)return 'none';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
 async function listRows(){
- const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
+ const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at,created_at,favorite:doc->>favorite").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to load projects: "+error.message);
  return data||[];
 }
@@ -189,42 +192,53 @@ async function recoverOne(backup,row){
  }
  return false;
 }
+function summaryRows(rows){return rows.map(row=>({id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,favorite:row.favorite===true||row.favorite==='true',updated:Date.parse(row.updated_at)||0,created:Date.parse(row.created_at)||0}))}
 async function allProjects(){
  requireSession();await refreshWorkspaceOwner();await refreshRoles();
- let rows=await listRows();remember(rows);
- if(!recoveryScanned&&!importingLocal&&!writes.size){
-  importingLocal=true;recoveryScanned=true;let changed=false,failed=false;
-  try{
-   const existing=new Map(rows.map(r=>[r.id,r])),local=await localAll().catch(()=>[]);
-   for(const p of local){
-    if(!allowedBackup(p)||!hasContent(p)||p.__localOnly&&!p.__cloudPending)continue;
-    const meta=existing.get(p.id);
-    try{
-     if(meta&&(p.__cloudPending||workspaceOwner&&meta.owner_id===user.id&&summaryEmpty(meta))){
-      const row=await rowFor(p.id);
-      const recovered=await recoverOne(p,row);changed=changed||recovered;
-      if(!recovered&&p.__cloudPending&&Number(p.__cloudVersion)!==Number(row.version)){
-       const latest=await hydrate(row.doc,p.id);latest.__cloudVersion=row.version;latest.__cloudPending=false;await localPut(latest);
-      }
-     }else if(!meta&&workspaceOwner&&!Number.isInteger(p.__cloudVersion)&&!p.__localOnly){
-      const copy=normalize(JSON.parse(JSON.stringify(p)));copy.__cloudVersion=0;await put(copy);changed=true;
-     }
-    }catch(error){failed=true;console.warn("Recovery deferred",error.message)}
-   }
-   if(changed){rows=await listRows();remember(rows)}
-   if(failed){recoveryScanned=false;updateLabel("Some older device copies could not be recovered yet.","error")}
-  }finally{importingLocal=false}
- }
- return rows.map(row=>({id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,updated:Date.parse(row.updated_at)||0,created:0}));
+ const rows=await listRows();remember(rows);return summaryRows(rows);
 }
+// Recovery is independent of the online project list. It runs only at home and never blocks sign-in.
+async function recoverDeviceProjects(){
+ if(!active||!db||recoveryScanned||importingLocal||writes.size||inProject())return;
+ importingLocal=true;let changed=false,failed=false;const account=user.id;
+ try{
+  const rows=await listRows();remember(rows);
+  const existing=new Map(rows.map(r=>[r.id,r])),local=await localAll();
+  for(const p of local){
+   if(!active||user?.id!==account||inProject()){failed=true;break}
+   if(!allowedBackup(p)||!hasContent(p)||p.__localOnly&&!p.__cloudPending)continue;
+   const meta=existing.get(p.id);
+   try{
+    if(meta&&(p.__cloudPending||workspaceOwner&&meta.owner_id===account&&summaryEmpty(meta))){
+     const row=await rowFor(p.id);const recovered=await recoverOne(p,row);changed=changed||recovered;
+     if(!recovered&&p.__cloudPending&&Number(p.__cloudVersion)!==Number(row.version)){
+      const latest=await hydrate(row.doc,p.id);latest.__cloudVersion=row.version;latest.__cloudPending=false;await localPut(latest);
+     }
+    }else if(!meta&&workspaceOwner&&!Number.isInteger(p.__cloudVersion)&&!p.__localOnly){
+     const copy=normalize(JSON.parse(JSON.stringify(p)));copy.__cloudVersion=0;await put(copy);changed=true;
+    }else if(!meta&&workspaceOwner&&p.__cloudPending){
+     await preserveRecovery(p,"Unsubmitted project; original online record unavailable");
+    }else if(meta&&workspaceOwner&&meta.owner_id===account&&Number(p.updated)>Date.parse(meta.updated_at)+1000&&Number(p.__cloudVersion)!==Number(meta.version)){
+     // Do not replace an existing online project with a newer-looking legacy device copy.
+     await preserveRecovery(p,"Older device version with later local changes");
+    }
+   }catch(error){failed=true;console.warn("Recovery deferred",error.message)}
+  }
+  recoveryScanned=!failed;
+  if(changed&&!inProject())await refreshScreen();
+  await recoveryButton();
+ }catch(error){console.warn("Recovery scan deferred",error.message);recoveryScanned=false}
+ finally{importingLocal=false}
+}
+function recoveryReady(){if(active){void recoveryButton();void recoverDeviceProjects()}}
 async function open(id){
  requireSession();let row=await rowFor(id);
- const backup=await localGet(id).catch(()=>null);
+ const backup=await Promise.race([localGet(id).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),1500))]);
  const restored=await recoverOne(backup,row);if(restored)row=await rowFor(id);
- const document=await hydrate(row.doc,id);
+ const document=normalize(await hydrate(row.doc,id));
  if(!document?.id||!Array.isArray(document.plans))throw Error("Invalid project structure");
  // Don't replace the only intact copy with an empty online document.
- if(allowedBackup(backup)&&hasContent(backup)&&!hasContent(document)&&!restored)await preserveRecovery(backup,"Older intact device copy");
+ if(allowedBackup(backup)&&hasContent(backup)&&!restored&&(!hasContent(document)||Number(backup.updated)>Number(document.updated||0)+1000&&Number(backup.__cloudVersion)!==Number(row.version)))await preserveRecovery(backup,"Intact device copy retained").catch(e=>console.warn(e.message));
  document.__cloudVersion=row.version;document.__cloudPending=false;versions.set(id,row.version);contentKnown.set(id,hasContent(document));conflicts.delete(id);
  $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});return document;
 }
@@ -313,7 +327,7 @@ async function signOut(){
  await window.UCCloud.signOut();active=false;workspaceOwner=false;user=null;recoveryScanned=false;needsRetry=false;
  roles.clear();owners.clear();versions.clear();mediaCache.clear();contentKnown.clear();conflicts.clear();project=null;
  $("mapRecoveryExport")?.classList.add("hidden");$("mapConflictReload")?.classList.add("hidden");
- for(const id of ["taskModal","projectReportBuilder","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog"])$(id)?.classList.add("hidden");
+ for(const id of ["taskModal","projectReportBuilder","createProjectDialog","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog"])$(id)?.classList.add("hidden");
  document.body.classList.remove("task-modal-open","plan-open","plan-focus","plan-mobile-task-list","mobile-menu-open");
  updateLabel("");showGate("Sign in","Use your URBANCARE account to open your projects.",true);
 }
@@ -326,7 +340,7 @@ function tick(){
  if(document.hidden||loading)return;
  if(needsRetry){void initialize();return}
  if(!active)return;
- if(inProject())checkRemote().catch(e=>updateLabel(e.message,"error"));else refreshScreen();
+ if(inProject())checkRemote().catch(e=>updateLabel(e.message,"error"));else {void refreshScreen();void recoverDeviceProjects()}
 }
 function setup(){
  $("mapCloudConnect")?.addEventListener("click",()=>connect().catch(e=>alert(e.message)));
@@ -353,5 +367,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
+window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();
