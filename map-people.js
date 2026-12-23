@@ -14,6 +14,7 @@ function updatePermissions(){
  if(!current)return;
  activeProject=current.id;
  const restricted=window.UCMapCloud?.isActive()&&role()==="user";
+ if($("homeNewProject"))$("homeNewProject").disabled=!window.UCMapCloud?.canCreate();
  document.body.classList.toggle("uc-member-restricted",!!restricted);
  const restrictedIds=["homeNewProject","mapCloudUploadLocal","newPlanButton","newFolderButton","deleteProject","renamePlan","movePlan","removePlan","imageUpload","newPlanUpload","projectPhotoUpload","projectFileUpload","projectSpecUpload","newProjectForm","deleteTask","removeTaskPhoto","taskPhotoInput","moveSelectedTaskPin","addChecklistItem","importProject"];
  for(const id of restrictedIds){const el=$(id);if(el)el.disabled=!!restricted}
@@ -63,6 +64,9 @@ async function loadPeople(){
   const result=await request("list");
   if(activeProject!==current.id)return;
   viewerRole=result.viewerRole||"none";
+  const adminOption=$("peopleNewRole")?.querySelector('option[value="admin"]');
+  if(adminOption)adminOption.disabled=!result.canGrantAdmin;
+  if(!result.canGrantAdmin)$("peopleNewRole").value="user";
   $("peopleAddBtn")?.classList.toggle("hidden",!result.canManage);
   const root=$("peopleMembers");root.replaceChildren();
   const members=[{...result.owner,full_name:result.owner.full_name||"Project owner"},...(result.members||[])];
@@ -125,6 +129,16 @@ async function addUser(e){
   credentials(result.email,result.temporaryPassword,result.message);
  }catch(e){error.textContent=e.message}finally{submit.disabled=false}
 }
+async function ownPassword(e){
+ e.preventDefault();
+ const a=$("peopleOwnPassword").value,b=$("peopleOwnPasswordConfirm").value;
+ const err=$("peopleOwnPasswordError"),button=$("peopleOwnPasswordSubmit");
+ if(a.length<12){err.textContent="Use at least 12 characters.";return}
+ if(a!==b){err.textContent="Passwords do not match.";return}
+ button.disabled=true;err.textContent="Updating…";
+ try{await window.UCMapCloud.changeOwnPassword(a);$("peopleOwnPasswordForm").reset();$("peopleOwnPasswordDialog").classList.add("hidden");alert("Your password has been updated.");}
+ catch(e){err.textContent=e.message}finally{button.disabled=false}
+}
 function onProjectChange(){activeProject=typeof project!=="undefined"&&project?project.id:null;updatePermissions();if(!$("projectSettingsView")?.classList.contains("hidden"))void loadPeople()}
 function setup(){
  $("peopleAddBtn")?.addEventListener("click",newUser);
@@ -137,11 +151,14 @@ function setup(){
   navigator.clipboard.writeText($("peopleCredentialEmail").textContent+"\n"+secret).catch(()=>alert("Copy is unavailable; select the password and copy it manually."));
  });
  $("peopleRefresh")?.addEventListener("click",loadPeople);
+ $("peopleChangePassword")?.addEventListener("click",()=>{if(!window.UCMapCloud?.isActive())return alert("Sign in first");$("peopleOwnPasswordForm").reset();$("peopleOwnPasswordError").textContent="";$("peopleOwnPasswordDialog").classList.remove("hidden")});
+ $("peopleOwnPasswordForm")?.addEventListener("submit",ownPassword);
+ $("peopleOwnPasswordCancel")?.addEventListener("click",()=>$("peopleOwnPasswordDialog").classList.add("hidden"));
  const section=$("projectSettingsView");
  if(section)new MutationObserver(()=>{if(!section.classList.contains("hidden"))void loadPeople()}).observe(section,{attributes:true,attributeFilter:["class"]});
  const modal=$("taskModal");
  if(modal)new MutationObserver(()=>{if(!modal.classList.contains("hidden"))updatePermissions()}).observe(modal,{attributes:true,attributeFilter:["class"]});
- document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("peopleAddDialog")?.classList.add("hidden");closeCredentials()}});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("peopleAddDialog")?.classList.add("hidden");$("peopleOwnPasswordDialog")?.classList.add("hidden");closeCredentials()}});
  updatePermissions();
 }
 document.addEventListener("DOMContentLoaded",setup,{once:true});
