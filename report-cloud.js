@@ -74,7 +74,7 @@ async function archivePdf(blob,details){
   report_status:details.status==="draft"?"draft":"final",
   report_date:/^\d{4}-\d{2}-\d{2}$/.test(details.date||"")?details.date:new Date().toISOString().slice(0,10),
   task_count:Math.max(0,Number(details.taskCount)||0),
-  metadata:{generatedFrom:details.source==="map_tasks"?"map_tasks":"site_reports",taskNumbers:Array.isArray(details.taskNumbers)?details.taskNumbers.slice(0,2000):[]},
+  metadata:{generatedFrom:details.source==="map_tasks"?"map_tasks":"site_reports",projectName:String(details.projectName||"").slice(0,240),taskNumbers:Array.isArray(details.taskNumbers)?details.taskNumbers.slice(0,2000):[]},
   pdf_path:pdfPath,updated_at:new Date().toISOString()
  };
  const {error}=await client.from("site_reports").insert(input);
@@ -84,7 +84,7 @@ async function archivePdf(blob,details){
 }
 async function listReports(){
  await init();if(!client||!user)return[];
- const {data,error}=await client.from("site_reports").select("id,source,report_number,title,client_name,site_address,service_type,report_status,report_date,task_count,pdf_path,created_at").order("created_at",{ascending:false}).limit(250);
+ const {data,error}=await client.from("site_reports").select("id,source,report_number,title,project_id,client_name,site_address,service_type,report_status,report_date,task_count,pdf_path,created_at,metadata").order("created_at",{ascending:false}).limit(250);
  if(error)throw error;return data||[];
 }
 async function openPdf(path){
@@ -96,18 +96,64 @@ async function openPdf(path){
 async function renderArchive(){
  const root=document.getElementById("cloudReportList");if(!root)return;
  root.replaceChildren();
- if(!user){const p=document.createElement("p");p.className="muted";p.textContent="Connect the owner account to see reports saved securely from Reports and Map & Tasks.";root.append(p);return}
+ if(!user){const p=document.createElement("p");p.className="muted";p.textContent="Connect the owner account to view saved reports.";root.append(p);return}
  try{
   const records=await listReports();
-  if(!records.length){root.textContent="No cloud reports yet. Generate a PDF while connected to add it here.";return}
-  for(const item of records){
-   const row=document.createElement("div");row.className="uc-cloud-row";
-   const label=document.createElement("div");const name=document.createElement("strong");name.textContent=item.title||item.report_number||"Site report";
-   const meta=document.createElement("small");meta.textContent=[item.client_name,item.report_date,item.source==="map_tasks"?"Map & Tasks":"Site Reports",item.report_status].filter(Boolean).join(" · ");
-   label.append(name,meta);const btn=document.createElement("button");btn.type="button";btn.textContent="View PDF";btn.onclick=()=>openPdf(item.pdf_path).catch(e=>alert("Unable to open report: "+e.message));
-   row.append(label,btn);root.append(row);
+  const toolbar=document.createElement("div");toolbar.className="uc-archive-toolbar";
+  const search=document.createElement("input");search.type="search";search.placeholder="Search project, client, venue, service, report number…";search.setAttribute("aria-label","Search saved cloud reports");
+  const source=document.createElement("select");source.setAttribute("aria-label","Report source");
+  for(const [value,label] of [["","All reports"],["map_tasks","Map & Tasks"],["reports","Site Reports"]])source.add(new Option(label,value));
+  const count=document.createElement("span");count.className="uc-archive-count";
+  toolbar.append(search,source,count);
+  const listing=document.createElement("div");listing.className="uc-archive-list";
+  root.append(toolbar,listing);
+  function display(){
+   listing.replaceChildren();
+   const term=search.value.trim().toLocaleLowerCase("en-AU");
+   const visible=records.filter(item=>{
+    if(source.value&&source.value!==item.source)return false;
+    const content=[item.metadata?.projectName,item.title,item.client_name,item.site_address,item.service_type,item.report_number,item.project_id,(item.metadata?.taskNumbers||[]).join(" ")].join(" ").toLocaleLowerCase("en-AU");
+    return !term||content.includes(term);
+   });
+   count.textContent=visible.length+" report"+(visible.length===1?"":"s");
+   if(!visible.length){const empty=document.createElement("p");empty.className="muted";empty.style.padding="14px 0";empty.textContent=records.length?"No reports match your search.":"No cloud reports yet. Publish a PDF from Reports or Map & Tasks to add one.";listing.append(empty);return}
+   for(const item of visible){
+    const row=document.createElement("article");row.className="uc-cloud-report";
+    const main=document.createElement("div");main.className="uc-cloud-report-main";
+    const head=document.createElement("div");head.className="uc-cloud-report-head";
+    const title=document.createElement("strong");title.textContent=item.metadata?.projectName||item.client_name||item.title||"Site report";
+    const status=document.createElement("span");status.className="uc-report-pill";status.textContent=item.report_status==="final"?"Final":"Draft";
+    head.append(title,status);
+    const subtitle=document.createElement("p");subtitle.className="uc-cloud-report-subtitle";subtitle.textContent=item.title||"Site report";
+    main.append(head,subtitle);
+    const fields=document.createElement("dl");fields.className="uc-report-details";
+    const values=[
+     ["Client / venue",item.client_name],
+     ["Site / address",item.site_address],
+     ["Service",item.service_type],
+     ["Report number",item.report_number],
+     ["Report date",item.report_date],
+     ["Source",item.source==="map_tasks"?"Map & Tasks":"Site Reports"],
+     ["Tasks included",item.task_count>0?String(item.task_count):""]
+    ];
+    for(const [label,value] of values){if(!value)continue;const cell=document.createElement("div");const dt=document.createElement("dt");dt.textContent=label;const dd=document.createElement("dd");dd.textContent=value;cell.append(dt,dd);fields.append(cell)}
+    main.append(fields);
+    const actions=document.createElement("div");actions.className="uc-report-buttons";
+    const btn=document.createElement("button");btn.type="button";btn.textContent="View PDF";btn.onclick=()=>openPdf(item.pdf_path).catch(e=>alert("Unable to open report: "+e.message));
+    const download=document.createElement("button");download.type="button";download.textContent="↓ Download";download.onclick=()=>downloadArchivePdf(item).catch(e=>alert("Unable to download PDF: "+e.message));
+    actions.append(btn,download);row.append(main,actions);listing.append(row);
+   }
   }
+  search.addEventListener("input",display);source.addEventListener("change",display);display();
  }catch(e){root.textContent="Unable to load cloud reports: "+e.message}
+}
+async function downloadArchivePdf(item){
+ await init();if(!client||!user)throw Error("Sign in first");
+ const {data,error}=await client.storage.from("site-report-pdfs").download(item.pdf_path);
+ if(error)throw error;
+ const url=URL.createObjectURL(data),link=document.createElement("a");
+ link.href=url;link.download=String(item.report_number||item.title||"URBANCARE_Report").replace(/[^a-z0-9_-]/gi,"_")+".pdf";document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
 window.UCCloud={init,connect,isConnected,archivePdf,listReports,openPdf,renderArchive};
 document.addEventListener("DOMContentLoaded",()=>void init());
