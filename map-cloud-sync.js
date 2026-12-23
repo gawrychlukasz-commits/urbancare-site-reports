@@ -51,6 +51,12 @@ function localAll(){
   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
  });
 }
+function localGet(id){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction("projects").objectStore("projects").get(id);
+  req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+ });
+}
 function localPut(p){
  return new Promise((resolve,reject)=>{
   const req=db.transaction("projects","readwrite").objectStore("projects").put(p);
@@ -86,7 +92,7 @@ async function fileReference(value,projectId){
 }
 async function remoteDocument(p){
  const value=JSON.parse(JSON.stringify(p));
- delete value.__cloudVersion;delete value.__cloudOnly;delete value.__localOnly;
+ delete value.__cloudVersion;delete value.__cloudOnly;delete value.__localOnly;delete value.__cloudPending;
  const traverse=async(node)=>{
   if(typeof node==="string"&&/^data:[^,]+,/.test(node))return fileReference(node,p.id);
   if(Array.isArray(node))return Promise.all(node.map(traverse));
@@ -136,6 +142,11 @@ async function allProjects(){
 }
 async function open(id){
  if(!active)return null;
+ const backup=await localGet(id).catch(()=>null);
+ if(backup?.__cloudPending){
+  updateLabel("Unsynced edits recovered from this device. Use Sync now; if there is a conflict, export a backup before changing devices.");
+  return backup;
+ }
  const {data,error}=await client.from("map_projects").select("doc,version").eq("id",id).single();
  if(error)throw Error("Unable to open shared project: "+error.message);
  const document=await hydrate(data.doc);
@@ -147,7 +158,8 @@ async function open(id){
 }
 async function putImpl(p){
  if(!active)return localPut(p);
- // Preserve edited data locally before attempting cloud save, if space permits.
+ // Mark the browser backup as pending until cloud acknowledges this exact version.
+ p.__cloudPending=true;
  try{await localPut(p)}catch(error){updateLabel("Device backup unavailable; saving to cloud: "+error.message)}
  try{
   const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:(versions.get(p.id)||0);
@@ -162,6 +174,7 @@ async function putImpl(p){
   if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
   versions.set(p.id,Number(data));
   p.__cloudVersion=Number(data);
+  p.__cloudPending=false;
   try{await localPut(p)}catch(error){/* Cloud save succeeded; local device storage may be full. */}
   updateLabel("Cloud saved ✓  "+new Date().toLocaleTimeString("en-AU",{hour:"2-digit",minute:"2-digit"}));
   return data;
