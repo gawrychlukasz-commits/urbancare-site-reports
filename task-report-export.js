@@ -10,9 +10,9 @@ const statusName=s=>({open:"Open",inprogress:"In progress",progress:"In progress
 const pdfName=s=>clean(s||"Project").replace(/[^a-z0-9_-]+/gi,"_").slice(0,65);
 const getJsPdf=()=>window.jspdf&&window.jspdf.jsPDF;
 function projectSnapshot(){
- if(!window.project)return null;
+ if(typeof project==='undefined'||!project)return null;
  if(typeof window.collect==="function")window.collect();
- const p=window.project;
+ const p=project;
  return {p,rows:(p.plans||[]).flatMap(plan=>(plan.tasks||[]).map(task=>({plan,task,key:plan.id+"|"+task.id})))};
 }
 function startControls(){
@@ -76,8 +76,8 @@ async function exportSelected(){const rows=selectedRows();if(!rows.length)return
 async function exportAll(){const rows=rowMap();if(!rows.length)return alert("There are no tasks to report.");await makeReport(rows,{title:"Project task report",scope:"project"})}
 async function exportSingle(){
  const shot=projectSnapshot();if(!shot)return alert("Open a project first.");
- const id=window.selected;
- const found=shot.rows.find(r=>r.task.id===id&&(r.plan.id===window.openedPlanId||!window.openedPlanId));
+ const id=typeof selected!=='undefined'?selected:null;
+ const found=shot.rows.find(r=>r.task.id===id&&(r.plan.id===openedPlanId||!openedPlanId));
  if(!found)return alert("Open the task you want to export.");
  await makeReport([found],{title:"Task #"+found.task.number+" report",scope:"task"});
 }
