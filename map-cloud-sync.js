@@ -8,7 +8,7 @@ const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
 let client=null,user=null,active=false,loading=false;
-const versions=new Map(),mediaCache=new Map(),pending=new Set();
+const versions=new Map(),mediaCache=new Map(),writes=new Map();
 const $=id=>document.getElementById(id);
 const updateLabel=(message,level)=>{
  const bar=$("mapCloudStatus"),state=$("mapCloudMode");
@@ -144,12 +144,10 @@ async function open(id){
  await localPut(document); // Keep a full local safety copy.
  return document;
 }
-async function put(p){
+async function putImpl(p){
  if(!active)return localPut(p);
  // Preserve edited data locally before attempting any cloud request.
  await localPut(p);
- if(pending.has(p.id))throw Error("A cloud save is already in progress. Please try again.");
- pending.add(p.id);
  try{
   const original=versions.get(p.id)||0;
   const doc=await remoteDocument(p);
@@ -168,7 +166,14 @@ async function put(p){
  }catch(err){
   updateLabel("Cloud sync failed — local safety copy retained. "+err.message,"error");
   throw err;
- }finally{pending.delete(p.id)}
+ }
+}
+async function put(p){
+ const id=p.id;
+ const old=writes.get(id)||Promise.resolve();
+ const next=old.catch(()=>{}).then(()=>putImpl(p));
+ writes.set(id,next);
+ try{return await next}finally{if(writes.get(id)===next)writes.delete(id)}
 }
 async function remove(id){
  if(!active)return localDelete(id);
