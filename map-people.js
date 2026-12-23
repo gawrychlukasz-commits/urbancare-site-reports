@@ -58,9 +58,12 @@ async function loadPeople(){
  const current=typeof project!=="undefined"?project:null;
  if(!current)return;
  activeProject=current.id;loaded=true;updatePermissions();
- if(!window.UCMapCloud?.isActive()){status("Connect the shared cloud to manage project users.");$("peopleMembers").replaceChildren();return}
- status("Loading project users…");
+ if(!window.UCMapCloud?.isActive()){status("Sign in to the shared cloud to manage project users.");$("peopleMembers").replaceChildren();return}
+ status("Checking project cloud storage…");
  try{
+  await window.UCMapCloud.ensureProject(current.id);
+  updatePermissions();
+  status("Loading project users…");
   const result=await request("list");
   if(activeProject!==current.id)return;
   viewerRole=result.viewerRole||"none";
@@ -117,6 +120,7 @@ function newUser(){
 }
 async function addUser(e){
  e.preventDefault();
+ if(!window.UCMapCloud?.isActive()){const el=$("peopleAddError");el.textContent="Connect to cloud before inviting users.";return}
  if(!canManage())return;
  const submit=$("peopleSubmitBtn"),error=$("peopleAddError");
  const payload={
@@ -125,6 +129,7 @@ async function addUser(e){
  };
  submit.disabled=true;error.textContent="Creating account…";
  try{
+  await window.UCMapCloud.ensureProject(activeProject);
   const result=await request("create",payload);
   $("peopleAddDialog").classList.add("hidden");
   await loadPeople();
