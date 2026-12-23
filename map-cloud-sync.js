@@ -361,8 +361,8 @@ async function changeOwnPassword(newPassword){
  return true;
 }
 async function callUserAdmin(payload){
- if(!active||!client)throw Error('Connect to the cloud workspace');
- const {data,error}=await client.functions.invoke('map-project-users',{body:payload});
+ if(!active||!client)throw Error('Sign in to manage project users');
+ const {data,error}=await client.functions.invoke(payload.action==='invite'?'map-project-invite':'map-project-users',{body:payload});
  if(error){let message=error.message;try{const info=await error.context?.json?.();message=info?.error||message}catch(e){}throw Error(message)}
  if(data?.error)throw Error(data.error);
  return data;

@@ -1292,7 +1292,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261224-stable1" defer></script><script src="./map-cloud-sync.js?v=20261224-stable1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261224-stable1" defer></script><script src="./map-cloud-sync.js?v=20261224-invite1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. A new account receives a one-time temporary password.</p>
@@ -1311,8 +1311,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   <p id="peopleCredentialHint" class="muted"></p>
   <label>Login email</label><div id="peopleCredentialEmail" class="people-secret"></div>
   <label>Temporary password</label><div id="peopleCredentialPassword" class="people-secret" style="word-break:break-all"></div>
-  <p class="people-error">Copy this password now. It will not be retained or recoverable. Use Reset password to issue a different one later.</p>
-  <div class="people-dialog-buttons"><button id="peopleCopyCredentials" class="btn" type="button">Copy login details</button><button id="peopleCloseCredentials" class="btn outline" type="button">Done</button></div>
+  <p class="muted" style="font-size:13px">The temporary password is a manual fallback and will not be shown again. The invitation email contains a private password setup link, not the temporary password.</p>
+  <p id="peopleInvitationStatus" role="status" class="people-error" aria-live="polite" style="min-height:1em;margin:0"></p>
+  <div class="people-dialog-buttons" style="flex-wrap:wrap"><button id="peopleSendInvitation" class="btn hidden" type="button">Send invitation email</button><button id="peopleCopyCredentials" class="btn outline" type="button">Copy login details</button><button id="peopleCloseCredentials" class="btn outline" type="button">Done</button></div>
  </div>
 </div>
 <div class="people-overlay hidden" id="peopleOwnPasswordDialog" role="dialog" aria-modal="true" aria-labelledby="peopleOwnPasswordHeading">
@@ -1323,4 +1324,4 @@ document.addEventListener('DOMContentLoaded',async()=>{
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261224-stable1" defer></script></body></html>
+</div><script src="./map-people.js?v=20261224-invite1" defer></script></body></html>

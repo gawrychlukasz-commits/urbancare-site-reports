@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let activeProject=null,loaded=false,viewerRole="none";
+let activeProject=null,loaded=false,viewerRole="none",inviteTarget=null;
 const role=()=>window.UCMapCloud?.role(activeProject)||"none";
 const canManage=()=>window.UCMapCloud?.canAdmin(activeProject)||false;
 function node(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el}
@@ -41,18 +41,45 @@ async function request(action,params={}){
  if(!activeProject)throw Error("Open a project first");
  return window.UCMapCloud.callUserAdmin({action,projectId:activeProject,...params});
 }
-function credentials(email,password,message){
+function credentials(email,password,message,invitationProject=null){
  const dialog=$("peopleCredentials");if(!dialog)return;
  $("peopleCredentialEmail").textContent=email;
  $("peopleCredentialPassword").textContent=password||"Existing user — no new password was generated.";
  $("peopleCredentialPassword").dataset.secret=password||"";
- $("peopleCredentialHint").textContent=message||"Copy the temporary password now. It is never saved or displayed again.";
+ $("peopleCredentialHint").textContent=invitationProject?"Account created or assigned. Send the user their private invitation email when you are ready.":(message||"Copy the temporary password now. It is never saved or displayed again.");
+ inviteTarget=invitationProject?{projectId:invitationProject,email}:null;
+ $("peopleSendInvitation").classList.toggle("hidden",!inviteTarget);
+ $("peopleSendInvitation").disabled=false;
+ $("peopleSendInvitation").textContent="Send invitation email";
+ $("peopleInvitationStatus").textContent="";
+ $("peopleCopyCredentials").classList.toggle("hidden",!password);
  dialog.classList.remove("hidden");
 }
 function closeCredentials(){
  $("peopleCredentialPassword").textContent="";
  $("peopleCredentialPassword").dataset.secret="";
+ inviteTarget=null;
+ $("peopleInvitationStatus").textContent="";
  $("peopleCredentials").classList.add("hidden");
+}
+async function sendInvitation(target,button,statusElement){
+ if(!target||!window.UCMapCloud?.isActive()||!window.UCMapCloud?.canAdmin(target.projectId))return;
+ const old=button.textContent;
+ button.disabled=true;button.textContent="Sending…";
+ if(statusElement)statusElement.textContent="";
+ try{
+  const result=await window.UCMapCloud.callUserAdmin({action:"invite",...target});
+  if(!result?.accepted)throw Error("Email provider did not confirm acceptance.");
+  button.textContent="Invitation sent";
+  if(statusElement){statusElement.style.color="#17673e";statusElement.textContent="Invitation sent to "+result.email+"."}
+  else status("Invitation sent to "+result.email+".");
+  // Server enforces the resend cooldown independently of this interface.
+  setTimeout(()=>{if(button.isConnected&&button.textContent==="Invitation sent"){button.textContent="Resend invitation";button.disabled=false}},120000);
+ }catch(err){
+  button.disabled=false;button.textContent=old;
+  if(statusElement){statusElement.style.color="#b42318";statusElement.textContent=err.message}
+  else status("Invitation not sent: "+err.message);
+ }
 }
 async function loadPeople(){
  const current=typeof project!=="undefined"?project:null;
@@ -83,6 +110,10 @@ async function loadPeople(){
    roleHolder.append(roleBadge);
    const actions=node("div",undefined,"people-member-actions");
    if(m.role!=="owner"&&result.canManage){
+    if(result.canGrantAdmin||m.role==="user"){
+     const inviteButton=btn("Send invitation",()=>sendInvitation({projectId:current.id,userId:m.user_id},inviteButton,null),"btn outline people-mini");
+     actions.append(inviteButton);
+    }
     if(result.canGrantAdmin){
      const select=document.createElement("select");select.setAttribute("aria-label","Project role for "+(m.full_name||m.email));
      for(const [value,label] of [["user","User"],["admin","Admin"]])select.add(new Option(label,value));
@@ -129,11 +160,12 @@ async function addUser(e){
  };
  submit.disabled=true;error.textContent="Creating account…";
  try{
-  await window.UCMapCloud.ensureProject(activeProject);
-  const result=await request("create",payload);
+  const invitationProject=activeProject;
+  await window.UCMapCloud.ensureProject(invitationProject);
+  const result=await window.UCMapCloud.callUserAdmin({action:"create",projectId:invitationProject,...payload});
   $("peopleAddDialog").classList.add("hidden");
   await loadPeople();
-  credentials(result.email,result.temporaryPassword,result.message);
+  credentials(result.email,result.temporaryPassword,result.message,invitationProject);
  }catch(e){error.textContent=e.message}finally{submit.disabled=false}
 }
 async function ownPassword(e){
@@ -152,6 +184,7 @@ function setup(){
  $("peopleAddForm")?.addEventListener("submit",addUser);
  $("peopleCancelAdd")?.addEventListener("click",()=>$("peopleAddDialog").classList.add("hidden"));
  $("peopleCloseCredentials")?.addEventListener("click",closeCredentials);
+ $("peopleSendInvitation")?.addEventListener("click",()=>{if(inviteTarget)void sendInvitation({...inviteTarget},$("peopleSendInvitation"),$("peopleInvitationStatus"))});
  $("peopleCopyCredentials")?.addEventListener("click",()=>{
   const secret=$("peopleCredentialPassword").dataset.secret;
   if(!secret)return;
