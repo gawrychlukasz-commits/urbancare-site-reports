@@ -589,7 +589,7 @@ function projectSignature(p){
  for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty','image','tasks','marks'])delete v[key];
  return JSON.stringify(v);
 }
-function projectIsDirty(){return !!project&&(lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature)}
+function projectIsDirty(){return !!project&&(!!project.__cloudPending||lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature)}
 function scheduleSave(){
  clearTimeout(saveTimer);
  message('Saving…');
@@ -599,7 +599,7 @@ function save(){
  if(!project)return saveChain;
  collect();
  const target=project,signature=projectSignature(target);
- if(lastStoredId===target.id&&signature===lastStoredSignature)return saveChain;
+ if(!target.__cloudPending&&lastStoredId===target.id&&signature===lastStoredSignature)return saveChain;
  const snapshot=JSON.parse(JSON.stringify(target));
  snapshot.updated=Date.now();
  const job=saveChain.catch(()=>{}).then(async()=>{
