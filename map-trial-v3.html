@@ -317,6 +317,27 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .form-row label{display:flex;gap:9px;align-items:center}.form-row label input{width:18px;min-height:18px;height:18px;flex:0 0 18px}
 @media(max-width:1050px){.asset-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.asset-gallery{grid-template-columns:1fr}.asset-row{flex-wrap:wrap}.nav-caption{display:none}}
+.report-tasks-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:0 0 15px;border-bottom:1px solid #ddd}
+.report-tasks-heading p{margin:0;font-size:13px}.report-task-toolbar{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin:18px 0;padding:12px 14px;background:#f3f3f1;border-radius:7px}
+.report-task-toolbar label{display:flex;align-items:center;gap:8px;font-size:13px}.report-task-toolbar input{width:17px;min-height:17px;height:17px}
+.report-task-toolbar .btn{margin-left:auto}.report-task-toolbar span{color:#666;font-size:12px}
+.report-task-row{display:flex;align-items:center;gap:15px;background:#fff;border:1px solid #ddd;border-radius:8px;margin:8px 0;padding:10px 15px;min-height:61px}
+.report-task-row input{width:18px;min-height:18px;height:18px;flex:0 0 auto}
+.report-task-open{border:0;background:none;display:grid;gap:3px;text-align:left;padding:3px;flex:1;min-width:0}
+.report-task-open strong{font-size:13px;font-weight:600}.report-task-open small{font-size:11px;color:#777}
+.report-task-open:hover strong{text-decoration:underline}
+.report-task-status{font-size:11px;color:#555;white-space:nowrap}
+.task-export-actions{padding:17px 0;border-top:1px solid #ddd;margin-top:20px}
+.task-export-actions p{font-size:12px;line-height:1.4}.task-export-actions .btn{margin-top:8px}
+.report-builder-overlay{position:fixed;inset:0;z-index:2600;background:#0009;display:flex;align-items:center;justify-content:center;padding:22px}
+.report-builder-overlay.hidden{display:none}.report-builder-window{background:#fff;color:#111;width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;box-shadow:0 12px 80px #0004}
+.report-builder-top{display:flex;justify-content:space-between;align-items:center;padding:23px;border-bottom:1px solid #ddd}
+.report-builder-top h2{font-size:24px;margin:6px 0 0}.report-builder-body{padding:22px;overflow:auto;min-height:0}
+.report-builder-body>input{width:100%;margin:4px 0 20px}.report-builder-body>p{font-size:12px}.report-builder-list{display:grid;gap:7px;max-height:38vh;overflow:auto}
+.report-picker-row{display:flex;align-items:center;gap:11px;padding:10px;background:#f6f6f4;border:1px solid #ddd;border-radius:6px;cursor:pointer;font-size:13px}
+.report-picker-row input{width:16px;min-height:16px;height:16px;flex:none}.report-picker-row span{flex:1}.report-picker-row small{color:#777;white-space:nowrap}
+.report-builder-bottom{display:flex;gap:15px;align-items:center;flex-wrap:wrap;padding:18px 22px;border-top:1px solid #ddd}
+@media(max-width:640px){.report-task-toolbar .btn{margin-left:0}.report-builder-top,.report-builder-body,.report-builder-bottom{padding:15px}}
 </style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><a class="back" href="./">← Back to Reports</a></header>
 <main class="shell">
@@ -357,7 +378,9 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
  <div id="planCards" class="plan-cards"></div>
  <p class="muted" id="planEmpty"></p>
 </section>
-<section id="projectTasksView" class="inside-section hidden"><h2>All tasks</h2><p>Tasks across every uploaded plan. Open any task to jump to its drawing.</p><div id="allTasksList"></div></section>
+<section id="projectTasksView" class="inside-section hidden">
+<div class="report-tasks-heading"><div><h2>All tasks</h2><p>Tasks across all plans. Select tasks for a professional client PDF, or export the whole project.</p></div><div class="actions"><button type="button" class="btn outline" id="openProjectReportBuilder">Generate report…</button><button type="button" class="btn" id="exportAllTasksPdf">↓ Full project PDF</button></div></div>
+<div class="report-task-toolbar"><label><input id="reportSelectAll" type="checkbox"> Select all</label><span id="selectedTasksCount">0 selected</span><button type="button" class="btn outline" id="exportSelectedTasksPdf" disabled>↓ Download selected PDF</button></div><div id="allTasksList"></div></section>
 <section id="projectPhotosView" class="inside-section hidden"><div class="library-heading"><div><h2>Photos</h2><p>All project photos, including photos from task activities.</p></div><label class="btn" for="projectPhotoUpload">+ Upload photos</label><input id="projectPhotoUpload" type="file" accept="image/*" multiple hidden></div><input id="photoSearch" type="search" placeholder="Search photos or tasks…" aria-label="Search photos" class="library-search"><div id="projectPhotoGallery" class="asset-gallery"></div></section>
 <section id="projectFilesView" class="inside-section hidden"><div class="library-heading"><div><h2>Files</h2><p>Uploaded documents and files attached to individual tasks.</p></div><label class="btn" for="projectFileUpload">+ Upload files</label><input id="projectFileUpload" type="file" multiple hidden></div><input id="fileSearch" type="search" placeholder="Search files…" aria-label="Search files" class="library-search"><div id="projectFileList" class="asset-list"></div></section>
 <section id="projectSpecsView" class="inside-section hidden"><div class="library-heading"><div><h2>Specifications</h2><p>Technical documents and reference files for this project.</p></div><label class="btn" for="projectSpecUpload">+ Upload specification</label><input id="projectSpecUpload" type="file" multiple hidden></div><div id="projectSpecList" class="asset-list"></div></section>
@@ -455,8 +478,20 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
    <div class="task-modal-attributes"><h3>Task attributes</h3>
      <div id="modalEditorSlot"></div>
      <div class="task-plan-preview"><h3>Location on plan</h3><div class="task-mini-plan"><img id="modalPlanImage" alt="Plan location"><span id="modalPlanDot">●</span></div><p id="modalPlanName" class="muted"></p></div>
+<div class="task-export-actions"><h3>Share this task</h3><p>Prepare a client-ready report containing this task's observations, images, comments and plan location.</p><button id="exportSingleTaskPdf" type="button" class="btn">↓ Download task PDF</button></div>
    </div>
   </div>
+ </div>
+<div id="projectReportBuilder" class="report-builder-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reportBuilderHeading">
+ <div class="report-builder-window">
+  <header class="report-builder-top"><div><span class="eyebrow">URBANCARE / REPORTS</span><h2 id="reportBuilderHeading">Generate client report</h2></div><button id="closeProjectReportBuilder" type="button" class="task-modal-close" aria-label="Close report builder">×</button></header>
+  <div class="report-builder-body">
+   <label for="reportCustomTitle">Report title</label><input id="reportCustomTitle" value="Site inspection and task report" maxlength="140">
+   <h3 id="reportBuilderTitle">Project</h3><p id="reportBuilderCount"></p>
+   <p>Select the tasks to include. Task photographs, comments, checklists and marked drawing locations will be added automatically.</p>
+   <div id="reportBuilderList" class="report-builder-list"></div>
+  </div>
+  <footer class="report-builder-bottom"><button id="builderExportPdf" type="button" class="btn">↓ Download selected tasks as PDF</button><span class="muted">Local download · Nothing sent to clients</span></footer>
  </div>
 </div>
 
@@ -669,16 +704,21 @@ $('removePlan').onclick=async()=>{
 };
 function renderAllTasks(){
  const root=$('allTasksList');root.replaceChildren();
- const tasks=project.plans.flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));
- if(!tasks.length){root.textContent='No tasks yet. Open a drawing and add pins to create tasks.';return}
+ const tasks=(project.plans||[]).flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));
+ if(!tasks.length){root.textContent='No tasks yet. Open a drawing and add pins to create tasks.';if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();return}
  for(const {plan,t} of tasks){
-  const row=document.createElement('button');row.type='button';row.className='all-task-row';row.style.width='100%';
-  const text=document.createElement('span');text.textContent=t.number+'. '+(t.title||'New observation')+' · '+plan.name;
-  const status=document.createElement('span');status.className='muted';status.textContent=t.status;
-  row.append(text,status);row.onclick=async()=>{await openPlan(plan.id);selected=t.id;render();openTaskModal()};root.append(row);
+  const row=document.createElement('div');row.className='report-task-row';
+  const check=document.createElement('input');check.type='checkbox';check.className='report-task-select';check.value=plan.id+'|'+t.id;check.setAttribute('aria-label','Include task '+t.number+' in report');
+  const open=document.createElement('button');open.type='button';open.className='report-task-open';
+  const name=document.createElement('strong');name.textContent='#'+t.number+'  '+(t.title||'New observation');
+  const meta=document.createElement('small');meta.textContent=plan.name+' · '+(t.category||'General observation');
+  open.append(name,meta);
+  open.onclick=async()=>{try{await openPlan(plan.id);selected=t.id;render();openTaskModal()}catch(error){alert('Could not open task: '+error.message)}};
+  const status=document.createElement('span');status.className='report-task-status';status.textContent=t.status||'Open';
+  row.append(check,open,status);root.append(row);
  }
+ if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();
 }
-
 
 function projectTaskLinks(){return(project?.plans||[]).flatMap(plan=>(plan.tasks||[]).map(task=>({plan,task})))}
 function projectAssets(){
@@ -1003,4 +1043,4 @@ $('printProject').onclick=()=>window.print();
 $('downloadBackup').onclick=()=>{if(!project)return;collect();const blob=new Blob([JSON.stringify({urbancareTrialVersion:1,project},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='URBANCARE_Map_'+(project.title||'Project').replace(/[^a-z0-9-]/gi,'_').slice(0,50)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};
 $('importProject').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.urbancareTrialVersion!==1||!data.project||!Array.isArray(data.project.tasks)||!Array.isArray(data.project.marks))throw Error('Not a URBANCARE Map & Tasks backup');const p=data.project;p.id=uuid();p.updated=Date.now();await dbPut(p);await reloadProjects();await choose(p.id);message('Backup imported as a separate project')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
 (async()=>{try{db=await openDB();initClients();await reloadProjects();showHome()}catch(e){message('Storage failed: '+e.message);alert('Trial requires IndexedDB in a normal browser window.')}})();
-</script></body></html>
+</script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js" defer></script></body></html>
