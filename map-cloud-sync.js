@@ -192,11 +192,23 @@ async function allProjects(){
 async function open(id){
  if(!active)return null;
  const backup=await localGet(id).catch(()=>null);
- if(backup?.__cloudPending){
-  updateLabel("Unsynced edits recovered from this device. Use Sync now; if there is a conflict, export a backup before changing devices.");
+ const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
+ if(error&&backup?.__cloudPending){
+  updateLabel("Cloud unreachable — unsynced work is preserved locally. Reconnect before switching devices.");
   return backup;
  }
- const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
+ if(backup?.__cloudPending&&data){
+  if(Number(backup.__cloudVersion)===Number(data.version)){
+   // An interrupted save can be resumed only if no other device changed this project.
+   try{await put(backup);updateLabel("Recovered on-device changes uploaded to cloud ✓")}
+   catch(e){updateLabel("Unsynced device work is safe locally: "+e.message);return backup}
+   const newer=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
+   if(!newer.error&&newer.data){data.doc=newer.data.doc;data.version=newer.data.version}
+  }else{
+   updateLabel("This device has unsynced edits but the cloud project changed elsewhere. Export your local backup before reconciling.");
+   return backup;
+  }
+ }
  if(data?.owner_id)owners.set(id,data.owner_id);
  if(error)throw Error("Unable to open shared project: "+error.message);
  const document=await hydrate(data.doc);
