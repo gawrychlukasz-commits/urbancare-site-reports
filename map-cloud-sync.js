@@ -17,6 +17,7 @@ const updateLabel=(message,level)=>{
  const button=$("mapCloudConnect");
  if(button)button.textContent=active?"Cloud: "+(user?.email||"Connected"):"Connect cloud";
  $("mapCloudUploadLocal")?.classList.toggle("hidden",!active);
+ $("mapCloudSyncNow")?.classList.toggle("hidden",!active);
  $("mapCloudLocalMode")?.classList.toggle("hidden",!active);
  $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
 };
@@ -214,6 +215,18 @@ async function refreshScreen(){
  await reloadProjects();
  updateLabel("Cloud connected · shared projects up to date");
 }
+async function syncNow(){
+ if(!active)throw Error("Connect cloud first");
+ if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden")){
+  await save();updateLabel("Latest project changes saved to cloud ✓");
+ }else await refreshScreen();
+}
+async function checkRemote(){
+ if(!active||typeof project==="undefined"||!project||document.getElementById("projectWorkspace").classList.contains("hidden"))return;
+ const {data,error}=await client.from("map_projects").select("version").eq("id",project.id).maybeSingle();
+ if(error||!data)return;
+ if(Number(data.version)!==Number(project.__cloudVersion))updateLabel("This project was updated on another device. Export a local backup before reopening to avoid losing unsaved edits.");
+}
 async function localMode(){
  if(typeof project!=="undefined"&&project)await save();
  active=false;
@@ -236,7 +249,9 @@ function setup(){
  });
  $("mapCloudUploadLocal")?.addEventListener("click",()=>uploadLocal().catch(e=>alert("Upload failed: "+e.message)));
  $("mapCloudLocalMode")?.addEventListener("click",()=>localMode().catch(e=>alert(e.message)));
+ $("mapCloudSyncNow")?.addEventListener("click",()=>syncNow().catch(e=>alert("Cloud sync failed: "+e.message)));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRemote().catch(()=>{})});
  $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,setup};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup};
 })();
