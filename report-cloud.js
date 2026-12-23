@@ -53,8 +53,19 @@ async function archivePdf(blob,details){
  const pdfPath=user.id+"/"+identifier+".pdf";
  const {error:uploadError}=await client.storage.from("site-report-pdfs").upload(pdfPath,blob,{contentType:"application/pdf",upsert:false});
  if(uploadError)throw new Error("PDF upload failed: "+uploadError.message);
+ // Link to a BPL client only when exactly one existing client name matches.
+ // Never invent a client or attach a report to an ambiguous record.
+ let clientId=null;
+ const name=String(details.clientName||"").trim().toLocaleLowerCase("en-AU");
+ if(name){
+  const {data:clients,error:clientError}=await client.from("clients").select("id,business_name,trading_name").limit(1000);
+  if(!clientError){
+   const matches=(clients||[]).filter(c=>[c.business_name,c.trading_name].some(n=>String(n||"").trim().toLocaleLowerCase("en-AU")===name));
+   if(matches.length===1)clientId=matches[0].id;
+  }
+ }
  const input={
-  owner_id:user.id,source:details.source==="map_tasks"?"map_tasks":"reports",
+  owner_id:user.id,client_id:clientId,source:details.source==="map_tasks"?"map_tasks":"reports",
   source_report_id:String(details.sourceReportId||identifier),
   report_number:String(details.reportNumber||"").slice(0,120),
   project_id:String(details.projectId||"").slice(0,120)||null,
