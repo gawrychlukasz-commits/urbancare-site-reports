@@ -582,14 +582,68 @@ async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.up
 function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
 function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
 function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value;for(const id of ['projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])project[id]=$(id).value;syncOpenedPlan()}
-function scheduleSave(){clearTimeout(saveTimer);message('Unsaved changes…');saveTimer=setTimeout(save,450)}
-async function save(){if(!project)return;collect();project.updated=Date.now();try{await dbPut(project);message(window.UCMapCloud?.isActive()?'Saved to cloud ✓':'Saved on this device ✓');await reloadProjects()}catch(e){message('SAVE FAILED — '+e.message);if(window.UCMapCloud?.isActive())$('mapCloudStatus').textContent='Cloud save failed — '+e.message;throw e}}
+let lastStoredId='',lastStoredSignature='',saveChain=Promise.resolve(),savingCount=0;
+function projectSignature(p){
+ if(!p)return '';
+ const v=JSON.parse(JSON.stringify(p));
+ for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty'])delete v[key];
+ return JSON.stringify(v);
+}
+function projectIsDirty(){return !!project&&(lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature)}
+function scheduleSave(){
+ clearTimeout(saveTimer);
+ message('Saving…');
+ saveTimer=setTimeout(()=>{void save().catch(error=>console.error('Project cloud autosave failed:',error))},600);
+}
+function save(){
+ if(!project)return saveChain;
+ collect();
+ const target=project,signature=projectSignature(target);
+ if(lastStoredId===target.id&&signature===lastStoredSignature)return saveChain;
+ const snapshot=JSON.parse(JSON.stringify(target));
+ snapshot.updated=Date.now();
+ const job=saveChain.catch(()=>{}).then(async()=>{
+  // A previous save for this project may have advanced the cloud revision.
+  const freshVersion=window.UCMapCloud?.getVersion?.(target.id);
+  if(Number.isInteger(freshVersion))snapshot.__cloudVersion=freshVersion;
+  try{
+   savingCount++;
+   await dbPut(snapshot);
+   if(project===target){
+    target.__cloudVersion=snapshot.__cloudVersion;
+    target.__cloudPending=snapshot.__cloudPending;
+    target.updated=snapshot.updated;
+    lastStoredId=target.id;lastStoredSignature=signature;
+   }
+   message(window.UCMapCloud?.isActive()?'Saved to cloud ✓':'Saved on this device ✓');
+   await reloadProjects();
+  }catch(error){
+   message('CLOUD SAVE FAILED — '+error.message);
+   if(window.UCMapCloud?.isActive())$('mapCloudStatus').textContent='Not synced — '+error.message;
+   throw error;
+  }finally{savingCount--}
+ });
+ saveChain=job;
+ return job;
+}
+async function reloadCurrentCloudProject(){
+ if(!window.UCMapCloud?.isActive()||!project||projectIsDirty()||savingCount)return false;
+ const id=project.id,planId=openedPlanId;
+ if(document.body.classList.contains('task-modal-open'))return false;
+ await choose(id);
+ if(planId&&project.plans?.some(p=>p.id===planId))await openPlan(planId);
+ return true;
+}
+window.UCMapWork={isDirty:projectIsDirty,reloadCurrent:reloadCurrentCloudProject};
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
 async function choose(id){
  clearTimeout(saveTimer);if(project)await save();
- project=all.find(p=>p.id===id)||blankProject();if(project.__cloudOnly&&window.UCMapCloud?.isActive()){project=await window.UCMapCloud.open(id)}migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
+ const chosen=all.find(p=>p.id===id);if(!chosen)throw Error('Project no longer appears in the shared workspace. Refresh the project list.');
+ project=chosen.__cloudOnly&&window.UCMapCloud?.isActive()?await window.UCMapCloud.open(id):chosen;
+ migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
  $('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;
- $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();
+ $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;lastStoredId=project.id;lastStoredSignature=projectSignature(project);
+ showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();
 }
 
 function migratePlans(p){
@@ -1166,7 +1220,19 @@ $('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);rende
 $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
 for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{collect();if(id==='service'&&openedPlanId)renderDetail();if(id==='projectTitle'||id==='client'||id==='site')showWorkspaceHeader();scheduleSave()});
 $('client').addEventListener('change',applyClient);
-$('newProject').onclick=async()=>{if(project)await save();project=blankProject();await dbPut(project);await reloadProjects();await choose(project.id);message('New project created')};
+$('newProject').onclick=async()=>{
+ if(window.UCMapCloud?.isActive()&&!window.UCMapCloud.canCreate()){alert('Only the workspace owner can create projects.');return}
+ try{
+  if(project)await save();
+  const created=blankProject();
+  project=null; // Never collect stale form fields from the previous project.
+  lastStoredId='';lastStoredSignature='';
+  await dbPut(created);
+  await reloadProjects();
+  await choose(created.id);
+  message('Project created and saved to cloud ✓');
+ }catch(error){alert('Could not create project: '+error.message)}
+};
 $('homeNewProject').onclick=()=> $('newProject').click();
 $('backToProjects').onclick=async()=>{if(project)await save();showHome()};
 function showHome(){$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
