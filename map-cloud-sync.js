@@ -8,7 +8,7 @@ const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
 let client=null,user=null,active=false,loading=false;
-const versions=new Map(),mediaCache=new Map(),writes=new Map();
+const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
 const $=id=>document.getElementById(id);
 const updateLabel=(message,level)=>{
  const bar=$("mapCloudStatus"),state=$("mapCloudMode");
@@ -85,7 +85,8 @@ async function fileReference(value,projectId){
  const {bytes,mime}=dataBytes(value);
  if(bytes.byteLength>50*1024*1024)throw Error("File exceeds 50 MB cloud limit");
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
- const path=user.id+"/"+projectId+"/"+hash+"."+extension(mime);
+ const ownerId=owners.get(projectId)||user.id;
+ const path=ownerId+"/"+projectId+"/"+hash+"."+extension(mime);
  const {error}=await client.storage.from(bucket).upload(path,new Blob([bytes],{type:mime}),{contentType:mime,upsert:false});
  if(error&&!/already exists|duplicate|409|conflict/i.test(String(error.message||"")+" "+String(error.statusCode||"")))throw Error("Attachment upload failed: "+error.message);
  mediaCache.set(value,{_uc_media:path});return {_uc_media:path};
@@ -129,12 +130,21 @@ async function hydrate(data){
  };
  return visit(data);
 }
+async function refreshRoles(){
+ if(!active||!user)return;
+ const {data,error}=await client.from('map_project_members').select('project_id,role').eq('user_id',user.id);
+ if(error)throw Error('Cannot check project role: '+error.message);
+ roles.clear();for(const m of data||[])roles.set(m.project_id,m.role);
+}
+function role(projectId){if(!active)return 'local';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
+function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
 async function allProjects(){
  if(!active)return localAll();
- const {data,error}=await client.from("map_projects").select("id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
+ await refreshRoles();
+ const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to list shared projects: "+error.message);
  return (data||[]).map(row=>{
-  versions.set(row.id,row.version);
+  versions.set(row.id,row.version);owners.set(row.id,row.owner_id);
   return{id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,
    plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,
    updated:Date.parse(row.updated_at)||0,created:0};
@@ -147,7 +157,8 @@ async function open(id){
   updateLabel("Unsynced edits recovered from this device. Use Sync now; if there is a conflict, export a backup before changing devices.");
   return backup;
  }
- const {data,error}=await client.from("map_projects").select("doc,version").eq("id",id).single();
+ const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
+ if(data?.owner_id)owners.set(id,data.owner_id);
  if(error)throw Error("Unable to open shared project: "+error.message);
  const document=await hydrate(data.doc);
  if(!document?.id||!Array.isArray(document.plans))throw Error("Shared project has invalid structure");
@@ -164,12 +175,16 @@ async function putImpl(p){
  try{
   const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:(versions.get(p.id)||0);
   const doc=await remoteDocument(p);
-  const {data,error}=await client.rpc("save_map_project",{
-   p_id:p.id,p_expected_version:original,p_doc:doc,
-   p_title:p.title||"Untitled project",p_client:p.client||"",p_site:p.site||"",
-   p_service:p.service||"",p_status:p.projectStatus||"current",
-   p_plan_count:p.plans?.length||0,p_task_count:(p.plans||[]).reduce((sum,x)=>sum+(x.tasks?.length||0),0)
-  });
+  const restricted=role(p.id)==='user';
+  if(role(p.id)==='none'&&owners.has(p.id))throw Error('Your access to this project has been removed.');
+  const {data,error}=restricted
+   ?await client.rpc('member_save_map_project',{p_id:p.id,p_expected_version:original,p_doc:doc})
+   :await client.rpc('save_map_project',{
+    p_id:p.id,p_expected_version:original,p_doc:doc,
+    p_title:p.title||'Untitled project',p_client:p.client||'',p_site:p.site||'',
+    p_service:p.service||'',p_status:p.projectStatus||'current',
+    p_plan_count:p.plans?.length||0,p_task_count:(p.plans||[]).reduce((sum,x)=>sum+(x.tasks?.length||0),0)
+   });
   if(error)throw Error("Cloud save failed: "+error.message);
   if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
   versions.set(p.id,Number(data));
@@ -192,6 +207,7 @@ async function put(p){
 }
 async function remove(id){
  if(!active)return localDelete(id);
+ if(!canAdmin(id))throw Error('Only a project Admin can delete this project');
  const {error}=await client.from("map_projects").delete().eq("id",id);
  if(error)throw Error("Cloud deletion failed: "+error.message);
  versions.delete(id);
@@ -204,6 +220,7 @@ async function uploadLocal(){
  if(error)throw Error("Cannot verify existing cloud projects: "+error.message);
  const cloud=new Set((data||[]).map(x=>x.id));
  const eligible=local.filter(p=>p?.id&&(Array.isArray(p.plans)||p.image||Array.isArray(p.tasks))&&!cloud.has(p.id));
+ if(eligible.length&&role(eligible[0].id)==='user')throw Error('Users cannot create projects');
  if(!eligible.length){alert("No unuploaded local projects found on this device.");return}
  if(!confirm("Upload "+eligible.length+" local project(s) to the secure cloud workspace? This keeps all local backups. Existing cloud projects will not be replaced."))return;
  const button=$("mapCloudUploadLocal");if(button)button.disabled=true;
@@ -269,5 +286,12 @@ function setup(){
  window.setInterval(()=>{if(active&&!document.hidden){if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{});else checkRemote().catch(()=>{})}},45000);
  $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup};
+async function callUserAdmin(payload){
+ if(!active||!client)throw Error('Connect to the cloud workspace');
+ const {data,error}=await client.functions.invoke('map-project-users',{body:payload});
+ if(error){let message=error.message;try{const info=await error.context?.json?.();message=info?.error||message}catch(e){}throw Error(message)}
+ if(data?.error)throw Error(data.error);
+ return data;
+}
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,callUserAdmin};
 })();
