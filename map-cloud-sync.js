@@ -242,7 +242,7 @@ async function checkRemote(){
  if(Number(data.version)!==Number(project.__cloudVersion))updateLabel("This project was updated on another device. Export a local backup before reopening to avoid losing unsaved edits.");
 }
 async function localMode(){
- if(typeof project!=="undefined"&&project)await save();
+ if(active&&typeof project!=="undefined"&&project){try{await save()}catch(error){/* Offline: pending local backup is retained; let user switch to it. */}}
  active=false;
  project=null;
  await reloadProjects();
