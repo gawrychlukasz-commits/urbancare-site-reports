@@ -339,7 +339,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .report-builder-bottom{display:flex;gap:15px;align-items:center;flex-wrap:wrap;padding:18px 22px;border-top:1px solid #ddd}
 @media(max-width:640px){.report-task-toolbar .btn{margin-left:0}.report-builder-top,.report-builder-body,.report-builder-bottom{padding:15px}}
 .cloud-state{font-size:11px;color:#666}.top .btn.outline{font-size:12px;padding:8px 11px}@media(max-width:690px){.cloud-state{display:none}}
-</style></head><body>
+.task-photo-phase{height:44px;max-width:86px;border:1px solid #bbb;border-radius:8px;background:#fff;padding:0 5px;font-size:11px}.activity-photo-stage{display:flex;align-items:center;gap:10px;color:#666;font-size:11px;margin:7px 0}.activity-photo-stage select{width:auto;max-width:160px;padding:6px}.report-extra-fields{display:grid;gap:12px;margin-bottom:18px}.report-extra-fields label{font-size:12px}.report-extra-fields textarea{display:block;width:100%;margin-top:4px;min-height:70px;font-size:13px}@media(max-width:650px){.task-photo-phase{max-width:75px;font-size:10px}}</style></head><body>
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions"><button type="button" class="btn outline" onclick="window.UCCloud?.connect()" title="Connect owner login to synchronize generated PDFs">☁ Connect archive</button><span data-cloud-status class="cloud-state">Cloud archive not connected</span><a class="back" href="./">← Back to Reports</a></div></header>
 <main class="shell">
 <section id="projectHome" class="project-home">
@@ -488,6 +488,11 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
   <header class="report-builder-top"><div><span class="eyebrow">URBANCARE / REPORTS</span><h2 id="reportBuilderHeading">Generate client report</h2></div><button id="closeProjectReportBuilder" type="button" class="task-modal-close" aria-label="Close report builder">×</button></header>
   <div class="report-builder-body">
    <label for="reportCustomTitle">Report title</label><input id="reportCustomTitle" value="Site inspection and task report" maxlength="140">
+<div class="report-extra-fields">
+<label>Scope of work / report purpose<textarea id="reportScope" rows="3" placeholder="Scope or purpose of the site visit. Include only work actually undertaken."></textarea></label>
+<label>Completion / result<textarea id="reportResult" rows="3" placeholder="Outcome of inspection or work completed."></textarea></label>
+<label>Recommended follow-up<textarea id="reportFollowup" rows="3" placeholder="Outstanding items and recommendations, if applicable."></textarea></label>
+</div>
    <h3 id="reportBuilderTitle">Project</h3><p id="reportBuilderCount"></p>
    <p>Select the tasks to include. Task photographs, comments, checklists and marked drawing locations will be added automatically.</p>
    <div id="reportBuilderList" class="report-builder-list"></div>
@@ -514,7 +519,7 @@ const $=id=>document.getElementById(id);
  const attachment=activity.querySelector('.task-attach-wrap');
  const form=activity.querySelector('.activity-compose');
  if(attachment&&form){
-  row.append(attachment,form);
+  const phase=document.createElement('select');phase.id='taskPhotoPhase';phase.title='Label photos before uploading';phase.setAttribute('aria-label','Photo stage');phase.innerHTML='<option value="">Photo</option><option value="before">Before</option><option value="after">After</option>';phase.className='task-photo-phase';row.append(attachment,phase,form);
   for(const id of ['activityPhotoInput','activityVideoInput','activityFileInput']){
    const file=$(id);if(file)composer.append(file);
   }
@@ -900,7 +905,17 @@ function renderModalExtras(){
   }
   row.append(top);
   if(entry.text){const p=document.createElement('p');p.textContent=entry.text;row.append(p)}
-  if(entry.image){const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';img.loading='lazy';row.append(img)}
+  if(entry.image){
+   const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';img.loading='lazy';row.append(img);
+   if(entry.type==='photo'&&entry.id!=='legacy'){
+    const label=document.createElement('label');label.className='activity-photo-stage';label.textContent='Photograph stage  ';
+    const select=document.createElement('select');select.setAttribute('aria-label','Choose before or after for this photograph');
+    for(const [value,title] of [['','General photo'],['before','Before work'],['after','After work']]){const opt=new Option(title,value);select.add(opt)}
+    select.value=entry.phase||'';
+    select.onchange=()=>{const original=(t.activity||[]).find(x=>x.id===entry.id);if(original){original.phase=select.value;scheduleSave()}};
+    label.append(select);row.append(label);
+   }
+  }
   if(entry.type==='video'&&entry.fileData){const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src=entry.fileData;row.append(video)}
   if(entry.type==='file'&&entry.fileData){const a=document.createElement('a');a.className='attachment-link';a.href=entry.fileData;a.download=entry.fileName||'attachment';a.textContent='↓ Open / download '+(entry.fileName||'attached file');row.append(a)}
   if(entry.type==='link'&&/^https?:\/\//i.test(entry.url||'')){const a=document.createElement('a');a.className='attachment-link';a.href=entry.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='↗ '+entry.url;row.append(a)}
@@ -924,7 +939,7 @@ $('activityPhotoInput').onchange=async e=>{
  const targetId=task.id,files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));e.target.value='';
  for(const file of files){
   try{const img=await resizeImage(file,1300);const current=project.tasks.find(t=>t.id===targetId);if(!current)break;
-   (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,created:Date.now()});
+   (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,phase:$('taskPhotoPhase')?.value||'',created:Date.now()});
   }catch(err){alert('Could not add '+file.name+': '+err.message)}
  }
  renderModalExtras();scheduleSave();
