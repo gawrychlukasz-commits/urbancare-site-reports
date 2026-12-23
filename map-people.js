@@ -16,8 +16,8 @@ function updatePermissions(){
  const restricted=window.UCMapCloud?.isActive()&&role()==="user";
  if($("homeNewProject"))$("homeNewProject").disabled=!window.UCMapCloud?.canCreate();
  document.body.classList.toggle("uc-member-restricted",!!restricted);
- const restrictedIds=["homeNewProject","mapCloudUploadLocal","newPlanButton","newFolderButton","deleteProject","renamePlan","movePlan","removePlan","imageUpload","newPlanUpload","projectPhotoUpload","projectFileUpload","projectSpecUpload","newProjectForm","deleteTask","removeTaskPhoto","taskPhotoInput","moveSelectedTaskPin","addChecklistItem","importProject"];
- for(const id of restrictedIds){const el=$(id);if(el)el.disabled=!!restricted}
+ const restrictedIds=["homeNewProject","newPlanButton","newFolderButton","deleteProject","renamePlan","movePlan","removePlan","imageUpload","newPlanUpload","projectPhotoUpload","projectFileUpload","projectSpecUpload","newProjectForm","deleteTask","removeTaskPhoto","taskPhotoInput","moveSelectedTaskPin","addChecklistItem","importProject"];
+ for(const id of restrictedIds){const el=$(id);if(el)el.disabled=id==="homeNewProject"||id==="importProject"?!window.UCMapCloud?.canCreate():!!restricted}
  for(const id of ["projectTitle","projectCode","client","site","service","projectStatus","projectTimezone","projectMeasurement","projectCurrency","projectWorkDays","projectNotes","taskTitle","taskStatus","priority","taskCategory","taskNotes"]){const el=$(id);if(el)el.disabled=!!restricted}
  for(const b of document.querySelectorAll('#tools [data-tool]')){
   if(!["pin","select"].includes(b.dataset.tool))b.disabled=!!restricted;
@@ -58,7 +58,7 @@ async function loadPeople(){
  const current=typeof project!=="undefined"?project:null;
  if(!current)return;
  activeProject=current.id;loaded=true;updatePermissions();
- if(!window.UCMapCloud?.isActive()){status("Sign in to the shared cloud to manage project users.");$("peopleMembers").replaceChildren();return}
+ if(!window.UCMapCloud?.isActive()){status("Sign in to manage project users.");$("peopleMembers").replaceChildren();return}
  status("Checking project cloud storage…");
  try{
   await window.UCMapCloud.ensureProject(current.id);
@@ -120,7 +120,7 @@ function newUser(){
 }
 async function addUser(e){
  e.preventDefault();
- if(!window.UCMapCloud?.isActive()){const el=$("peopleAddError");el.textContent="Connect to cloud before inviting users.";return}
+ if(!window.UCMapCloud?.isActive()){const el=$("peopleAddError");el.textContent="Sign in before inviting users.";return}
  if(!canManage())return;
  const submit=$("peopleSubmitBtn"),error=$("peopleAddError");
  const payload={

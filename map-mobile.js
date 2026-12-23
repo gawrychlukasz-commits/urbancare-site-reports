@@ -29,7 +29,7 @@ const title=element("div","mobile-more-title");
 title.append(element("h2","","Project tools"));
 const close=element("button","","×");close.type="button";close.setAttribute("aria-label","Close project tools");title.append(close);
 const options=element("div","mobile-more-options");
-for(const [label,action] of [["📷 Photos","photos"],["▤ Specifications","specs"],["♧ Files","files"],["▤ Checklists","forms"],["⚙ Settings","settings"],["↓ Generate PDF","report"],["↻ Sync now","sync"],["⇩ Export backup","backup"],["⇧ Import backup","import"],["☁ Cloud archive","cloud"],["↗ Original Reports","classic"]]){
+for(const [label,action] of [["📷 Photos","photos"],["▤ Specifications","specs"],["♧ Files","files"],["▤ Checklists","forms"],["⚙ Settings","settings"],["↓ Generate PDF","report"],["⇩ Export backup","backup"],["⇧ Import backup","import"],["↗ Original Reports","classic"]]){
  const button=element("button","",label);button.type="button";button.dataset.extraAction=action;options.append(button);
 }
 inner.append(title,options);sheet.append(inner);
@@ -68,7 +68,7 @@ function section(name){
  if(inPlan()){
   const back=$("backToPlans");if(back)back.click();
   // Back to Plans is asynchronous, so wait for the editor to close.
-  const wait=()=>{if(inPlan())return setTimeout(wait,45);activateSection(name)};
+  let attempts=0;const wait=()=>{if(inPlan()){if(++attempts<100)return setTimeout(wait,100);return}activateSection(name)};
   wait();
  }else activateSection(name);
 }
@@ -119,7 +119,7 @@ function update(){
  fabIcon.textContent=icon;fabLabel.textContent=label;
  options.querySelectorAll("button").forEach(b=>{
   const action=b.dataset.extraAction;
-  b.disabled=(action==="sync"?!window.UCMapCloud?.isActive():!project&&!["cloud","classic","import"].includes(action));
+  b.disabled=action==="import"?!window.UCMapCloud?.canCreate():!project&&action!=="classic";
  });
 }
 nav.addEventListener("click",event=>{
@@ -160,8 +160,6 @@ options.addEventListener("click",event=>{
  else if(action==="report"){section("tasks");setTimeout(()=>$("openProjectReportBuilder")?.click(),80)}
  else if(action==="backup")$("downloadBackup")?.click();
  else if(action==="import")$("importProject")?.click();
- else if(action==="sync")$("mapCloudSyncNow")?.click();
- else if(action==="cloud")document.querySelector(".top .actions button[title*='Connect owner']")?.click();
  else if(action==="classic")window.location.href="./";
  updateSoon();
 });

@@ -18,9 +18,9 @@ function init(){
  })().catch(error=>{status("Cloud unavailable: "+error.message);return null});
  return ready;
 }
-async function connect(){
+async function connect(options={}){
  await init();if(!client)return alert("Supabase could not load. Check your connection and refresh.");
- if(user){if(confirm("Cloud is connected as "+user.email+". Sign out?"))await client.auth.signOut();return}
+ if(user){if(options?.map)return true;if(confirm("Cloud is connected as "+user.email+". Sign out?"))await client.auth.signOut();return}
  return new Promise(resolve=>{
   let dialog=document.getElementById("ucCloudLogin");
   if(!dialog){
@@ -31,7 +31,7 @@ async function connect(){
    dialog.append(form);document.body.append(dialog);
   }
   const form=dialog.querySelector("form"),error=dialog.querySelector("#ucCloudLoginError"),cancel=dialog.querySelector("#ucCloudCancel");
-  dialog.style.display="flex";error.textContent="";form.elements.password.value="";
+  dialog.style.display="flex";error.textContent="";form.elements.password.value="";if(options?.map){dialog.setAttribute("aria-label","Sign in to URBANCARE Map & Tasks");form.querySelector("h2").textContent="Sign in to Map & Tasks"}
   function close(){dialog.style.display="none";form.onsubmit=null;cancel.onclick=null;resolve(!!user)}
   cancel.onclick=close;
   form.onsubmit=async e=>{

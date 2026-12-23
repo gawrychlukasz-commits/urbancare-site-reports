@@ -1,77 +1,92 @@
 /* URBANCARE Map & Tasks — live shared project storage.
    Authenticated Supabase, optimistic concurrency, private image/file bucket.
-   Local IndexedDB is retained as an independent safety backup.
+   IndexedDB is retained only as an emergency recovery journal. Online projects are authoritative.
 */
 (function(){
 "use strict";
 const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
-let client=null,user=null,active=false,loading=false,workspaceOwner=false,localAuthorized=false,importingLocal=false;
+let client=null,user=null,active=false,loading=false,workspaceOwner=false,importingLocal=false,recoveryScanned=false,checking=false,refreshing=false,needsRetry=false;const conflicts=new Set(),contentKnown=new Map();
 const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
 const $=id=>document.getElementById(id);
-const updateLabel=(message,level)=>{
- const bar=$("mapCloudStatus"),state=$("mapCloudMode");
- if(bar)bar.textContent=message;
- if(state){state.textContent=active?"● CLOUD WORKSPACE":"○ LOCAL DEVICE";state.dataset.mode=active?"cloud":"local"}
- const button=$("mapCloudConnect");
- if(button)button.textContent=active?"Cloud: "+(user?.email||"Connected"):"Connect cloud";
- $("mapCloudUploadLocal")?.classList.toggle("hidden",!active||!workspaceOwner);
- if($("homeNewProject"))$("homeNewProject").disabled=active&&!workspaceOwner;
- $("mapCloudSyncNow")?.classList.toggle("hidden",!active);
- $("mapCloudLocalMode")?.classList.add("hidden");
- $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
+const clean=v=>String(v??"").trim();
+const hasContent=p=>!!(p&&((clean(p.title)&&clean(p.title).toLowerCase()!=="untitled project")||[p.client,p.site,p.projectCode,p.projectNotes,p.image].some(v=>clean(v))||["plans","tasks","marks","folders","assets","forms"].some(k=>Array.isArray(p[k])&&p[k].length)));
+const summaryEmpty=r=>!r.plan_count&&!r.task_count&&!clean(r.client)&&!clean(r.site)&&(!clean(r.title)||clean(r.title).toLowerCase()==="untitled project");
+const allowedBackup=p=>!!(p&&!p.__recovery&&(!p.__accountId?workspaceOwner:p.__accountId===user?.id));
+const updateLabel=(message,level="normal")=>{
+ const status=$("mapCloudStatus");if(status){status.textContent=message;status.dataset.state=level}
+ const email=$("mapAccountEmail");if(email){email.textContent=active?user?.email||"Signed in":"";email.classList.toggle("hidden",!active)}
  $("mapCloudSignOut")?.classList.toggle("hidden",!active);
+ for(const id of ["homeNewProject","newProject","importProject"])if($(id))$(id).disabled=!active||!workspaceOwner;
 };
+function showGate(title,hint,signIn=false){
+ document.body.classList.add("map-auth-locked");
+ $("projectHome")?.classList.add("hidden");$("projectWorkspace")?.classList.add("hidden");
+ $("mapLoginGate")?.classList.remove("hidden");$("mapLoginTitle").textContent=title;$("mapLoginHint").textContent=hint;
+ $("mapCloudConnect")?.classList.toggle("hidden",!signIn);$("mapRetry")?.classList.toggle("hidden",signIn);
+}
+function unlock(){document.body.classList.remove("map-auth-locked");$("mapLoginGate")?.classList.add("hidden");showHome()}
+function requireSession(){if(!active||!client||!user)throw Error("Sign in to access your projects.")}
 async function ready(){
- if(!window.supabase?.createClient){updateLabel("Cloud connection library unavailable; local data retained.");return false}
- if(!client)client=window.supabase.createClient(supabaseUrl,publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+ if(!client)client=await window.UCCloud?.init?.();
+ if(!client)throw Error("Website sign-in service unavailable");
+ const {data:session,error:sessionError}=await client.auth.getSession();
+ if(sessionError)throw Error(sessionError.message);
+ if(!session?.session)return false;
  const {data,error}=await client.auth.getUser();
- if(error){updateLabel("Cloud sign-in required. Local backups remain available.");return false}
+ if(error)throw Error(error.message);
  user=data?.user||null;return !!user;
 }
 async function initialize(){
  if(loading)return false;loading=true;
  try{
-  if(!await ready()){active=false;updateLabel("Local projects only. Connect cloud to work across phone and computer.");return false}
-  active=true;localAuthorized=false;
-  localStorage.setItem("uc-map-managed-account","yes");
-  updateLabel("Cloud connected. Projects and attachments sync with Supabase.");
-  return true;
- }finally{loading=false}
+  updateLabel("Loading projects…");showGate("Loading projects…","Opening your projects.");
+  if(!await ready()){active=false;workspaceOwner=false;user=null;updateLabel("");showGate("Sign in","Use your URBANCARE account on your phone or computer.",true);needsRetry=false;return false}
+  active=true;needsRetry=false;
+  await reloadProjects();await recoveryButton();unlock();updateLabel("Up to date","saved");return true;
+ }catch(error){needsRetry=true;updateLabel(error.message,"error");showGate("Unable to load projects","Check your internet connection. The website will retry automatically.");return false}
+ finally{loading=false}
 }
 async function connect(){
- if(!await initialize()){
-  if(!window.UCCloud?.connect){alert("Login service unavailable. Refresh this page and try again.");return false}
-  await window.UCCloud.connect();
-  if(!await initialize())return false;
- }
- await window.UCMapCloud.refreshScreen();
- return true;
+ if(active)return true;
+ if(!window.UCCloud?.connect)return alert("Sign-in service unavailable. Refresh and try again.");
+ await window.UCCloud.connect({map:true});
+ return initialize();
 }
 function localAll(){
  return new Promise((resolve,reject)=>{
-  const req=db.transaction("projects").objectStore("projects").getAll();
+  if(!db)return resolve([]);const req=db.transaction("projects").objectStore("projects").getAll();
   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
  });
 }
 function localGet(id){
  return new Promise((resolve,reject)=>{
-  const req=db.transaction("projects").objectStore("projects").get(id);
+  if(!db)return resolve(null);const req=db.transaction("projects").objectStore("projects").get(id);
   req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
  });
 }
 function localPut(p){
  return new Promise((resolve,reject)=>{
-  const req=db.transaction("projects","readwrite").objectStore("projects").put(p);
-  req.onsuccess=resolve;req.onerror=()=>reject(req.error);
+  if(!db)return reject(Error("Device recovery storage unavailable"));const tx=db.transaction("projects","readwrite");tx.objectStore("projects").put({...p,__accountId:user?.id});
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Recovery interrupted"));
  });
 }
-function localDelete(id){
- return new Promise((resolve,reject)=>{
-  const req=db.transaction("projects","readwrite").objectStore("projects").delete(id);
-  req.onsuccess=resolve;req.onerror=()=>reject(req.error);
- });
+async function preserveRecovery(p,reason){
+ requireSession();const copy=JSON.parse(JSON.stringify(p));
+ await localPut({id:"recovery:"+user.id+":"+p.id,__recovery:true,__localOnly:true,originalProject:copy,reason,updated:Date.now()});
+ await recoveryButton();
+}
+async function recoveryButton(){
+ const records=await localAll().catch(()=>[]);
+ $("mapRecoveryExport")?.classList.toggle("hidden",!active||!records.some(p=>p.__recovery&&p.__accountId===user?.id));
+}
+async function exportRecovery(){
+ const records=(await localAll()).filter(p=>p.__recovery&&p.__accountId===user?.id).map(p=>p.originalProject);
+ if(!records.length)return alert("No recovery copies are available.");
+ const payload=records.length===1?{urbancareTrialVersion:1,project:records[0]}:{urbancareRecoveryVersion:1,projects:records};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="URBANCARE_Recovery_"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function dataBytes(dataUrl){
  const match=/^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(dataUrl);
@@ -85,7 +100,7 @@ function extension(mime){
  return common[mime]||"bin";
 }
 async function fileReference(value,projectId){
- if(mediaCache.has(value))return mediaCache.get(value);
+ const cacheKey=projectId+':'+value;if(mediaCache.has(cacheKey))return mediaCache.get(cacheKey);
  const {bytes,mime}=dataBytes(value);
  if(bytes.byteLength>50*1024*1024)throw Error("File exceeds 50 MB cloud limit");
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -93,11 +108,12 @@ async function fileReference(value,projectId){
  const path=ownerId+"/"+projectId+"/"+hash+"."+extension(mime);
  const {error}=await client.storage.from(bucket).upload(path,new Blob([bytes],{type:mime}),{contentType:mime,upsert:false});
  if(error&&!/already exists|duplicate|409|conflict/i.test(String(error.message||"")+" "+String(error.statusCode||"")))throw Error("Attachment upload failed: "+error.message);
- mediaCache.set(value,{_uc_media:path});return {_uc_media:path};
+ mediaCache.set(cacheKey,{_uc_media:path});return {_uc_media:path};
 }
 async function remoteDocument(p){
  const value=JSON.parse(JSON.stringify(p));
- delete value.__cloudVersion;delete value.__cloudOnly;delete value.__localOnly;delete value.__cloudPending;
+ for(const key of ["__cloudVersion","__cloudOnly","__localOnly","__cloudPending","__cloudDirty","__accountId","__recovery"])delete value[key];
+ if(value.plans?.length){value.image="";value.tasks=[];value.marks=[]}
  const traverse=async(node)=>{
   if(typeof node==="string"&&/^data:[^,]+,/.test(node))return fileReference(node,p.id);
   if(Array.isArray(node))return Promise.all(node.map(traverse));
@@ -115,7 +131,7 @@ function toDataUri(blob){
   r.readAsDataURL(blob);
  });
 }
-async function hydrate(data){
+async function hydrate(data,projectId){
  const visit=async(node)=>{
   if(Array.isArray(node))return Promise.all(node.map(visit));
   if(node&&typeof node==="object"){
@@ -125,7 +141,7 @@ async function hydrate(data){
     const {data:file,error}=await client.storage.from(bucket).download(path);
     if(error)throw Error("Cannot download project photograph or file: "+error.message);
     const uri=await toDataUri(file);
-    mediaCache.set(path,uri);mediaCache.set(uri,{_uc_media:path});
+    mediaCache.set(path,uri);if(path.split('/')[1]===projectId)mediaCache.set(projectId+':'+uri,{_uc_media:path});
     return uri;
    }
    for(const key of Object.keys(node))node[key]=await visit(node[key]);
@@ -146,85 +162,82 @@ async function refreshRoles(){
  if(error)throw Error('Cannot check project role: '+error.message);
  roles.clear();for(const m of data||[])roles.set(m.project_id,m.role);
 }
-function role(projectId){if(!active)return 'local';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
+function role(projectId){if(!active)return 'none';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
-async function allProjects(){
- if(!active){if(localStorage.getItem("uc-map-managed-account")==="yes"&&!localAuthorized)return [];return localAll()}
- await refreshWorkspaceOwner();
- await refreshRoles();
- updateLabel('Cloud connected · project-specific access enabled');
+async function listRows(){
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
- if(error)throw Error("Unable to list shared projects: "+error.message);
- if(workspaceOwner&&!importingLocal){
-   importingLocal=true;
-   try{
-    const existing=new Set((data||[]).map(row=>row.id));
-    const local=await localAll().catch(()=>[]);
-    const candidates=local.filter(p=>p?.id&&!existing.has(p.id)&&!Number.isInteger(p.__cloudVersion)&&
-      (p.plans?.length||p.image||p.tasks?.length||p.client?.trim()||p.site?.trim()||(p.title?.trim()&&p.title!=='Untitled project'))
-      &&!p.__localOnly);
-    let imported=0,errors=[];
-    for(const p of candidates){
-     try{
-      if(!Array.isArray(p.plans))p.plans=[];
-      if(!p.plans.length&&(p.image||p.tasks?.length||p.marks?.length)){
-       p.plans.push({id:crypto.randomUUID(),name:'Original site image',image:p.image||'',tasks:p.tasks||[],marks:p.marks||[],folderId:null});
-      }
-      await put(p);imported++;
-     }catch(e){errors.push((p.title||p.id)+': '+e.message)}
-    }
-    if(imported){
-     updateLabel(imported+' existing device project(s) uploaded automatically ✓');
-     const reloaded=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at").order("updated_at",{ascending:false}).limit(500);
-     if(reloaded.error)throw Error(reloaded.error.message);
-     data.splice(0,data.length,...reloaded.data);
-    }
-    if(errors.length){updateLabel('Some local projects still need recovery: '+errors[0]);console.warn('Local project migration not completed',errors)}
-   }finally{importingLocal=false}
+ if(error)throw Error("Unable to load projects: "+error.message);
+ return data||[];
+}
+function remember(rows){for(const r of rows){versions.set(r.id,r.version);owners.set(r.id,r.owner_id);if(!summaryEmpty(r))contentKnown.set(r.id,true)}}
+async function rowFor(id){
+ const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
+ if(error)throw Error("Unable to open project: "+error.message);
+ if(!data?.doc||data.doc.id!==id)throw Error("Invalid project record");
+ owners.set(id,data.owner_id);versions.set(id,data.version);contentKnown.set(id,hasContent(data.doc));return data;
+}
+function normalize(p){if(typeof migratePlans==="function")migratePlans(p);else p.plans=p.plans||[];return p}
+async function recoverOne(backup,row){
+ if(!allowedBackup(backup)||!hasContent(backup)||backup.__localOnly&&!backup.__cloudPending)return false;
+ if(row.owner_id===user.id&&!hasContent(row.doc)){
+  const copy=normalize(JSON.parse(JSON.stringify(backup)));copy.__cloudVersion=row.version;await put(copy);return true;
  }
- return (data||[]).map(row=>{
-  versions.set(row.id,row.version);owners.set(row.id,row.owner_id);
-  return{id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,
-   plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,
-   updated:Date.parse(row.updated_at)||0,created:0};
- });
+ if(backup.__cloudPending){
+  if(Number(backup.__cloudVersion)===Number(row.version)){const copy=normalize(JSON.parse(JSON.stringify(backup)));await put(copy);return true}
+  // Preserve, but never replay, changes based on an outdated version.
+  await preserveRecovery(backup,"Newer online version; device draft retained");
+ }
+ return false;
+}
+async function allProjects(){
+ requireSession();await refreshWorkspaceOwner();await refreshRoles();
+ let rows=await listRows();remember(rows);
+ if(!recoveryScanned&&!importingLocal&&!writes.size){
+  importingLocal=true;recoveryScanned=true;let changed=false,failed=false;
+  try{
+   const existing=new Map(rows.map(r=>[r.id,r])),local=await localAll().catch(()=>[]);
+   for(const p of local){
+    if(!allowedBackup(p)||!hasContent(p)||p.__localOnly&&!p.__cloudPending)continue;
+    const meta=existing.get(p.id);
+    try{
+     if(meta&&(p.__cloudPending||workspaceOwner&&meta.owner_id===user.id&&summaryEmpty(meta))){
+      const row=await rowFor(p.id);
+      const recovered=await recoverOne(p,row);changed=changed||recovered;
+      if(!recovered&&p.__cloudPending&&Number(p.__cloudVersion)!==Number(row.version)){
+       const latest=await hydrate(row.doc,p.id);latest.__cloudVersion=row.version;latest.__cloudPending=false;await localPut(latest);
+      }
+     }else if(!meta&&workspaceOwner&&!Number.isInteger(p.__cloudVersion)&&!p.__localOnly){
+      const copy=normalize(JSON.parse(JSON.stringify(p)));copy.__cloudVersion=0;await put(copy);changed=true;
+     }
+    }catch(error){failed=true;console.warn("Recovery deferred",error.message)}
+   }
+   if(changed){rows=await listRows();remember(rows)}
+   if(failed){recoveryScanned=false;updateLabel("Some older device copies could not be recovered yet.","error")}
+  }finally{importingLocal=false}
+ }
+ return rows.map(row=>({id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,updated:Date.parse(row.updated_at)||0,created:0}));
 }
 async function open(id){
- if(!active)return null;
+ requireSession();let row=await rowFor(id);
  const backup=await localGet(id).catch(()=>null);
- const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
- if(error&&backup?.__cloudPending){
-  updateLabel("Cloud unreachable — unsynced work is preserved locally. Reconnect before switching devices.");
-  return backup;
- }
- if(backup?.__cloudPending&&data){
-  if(Number(backup.__cloudVersion)===Number(data.version)){
-   // An interrupted save can be resumed only if no other device changed this project.
-   try{await put(backup);updateLabel("Recovered on-device changes uploaded to cloud ✓")}
-   catch(e){updateLabel("Unsynced device work is safe locally: "+e.message);return backup}
-   const newer=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
-   if(!newer.error&&newer.data){data.doc=newer.data.doc;data.version=newer.data.version}
-  }else{
-   updateLabel("This device has unsynced edits but the cloud project changed elsewhere. Export your local backup before reconciling.");
-   return backup;
-  }
- }
- if(data?.owner_id)owners.set(id,data.owner_id);
- if(error)throw Error("Unable to open shared project: "+error.message);
- const document=await hydrate(data.doc);
- if(!document?.id||!Array.isArray(document.plans))throw Error("Shared project has invalid structure");
- document.__cloudVersion=data.version;
- versions.set(id,data.version);
- try{await localPut(document)}catch(error){updateLabel("Cloud project loaded. Device backup unavailable: "+error.message)}
- return document;
+ const restored=await recoverOne(backup,row);if(restored)row=await rowFor(id);
+ const document=await hydrate(row.doc,id);
+ if(!document?.id||!Array.isArray(document.plans))throw Error("Invalid project structure");
+ // Don't replace the only intact copy with an empty online document.
+ if(allowedBackup(backup)&&hasContent(backup)&&!hasContent(document)&&!restored)await preserveRecovery(backup,"Older intact device copy");
+ document.__cloudVersion=row.version;document.__cloudPending=false;versions.set(id,row.version);contentKnown.set(id,hasContent(document));conflicts.delete(id);
+ $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});return document;
 }
 async function putImpl(p){
- if(!active)return localPut(p);
+ requireSession();
+ if(contentKnown.get(p.id)&&!hasContent(p))throw Error("Existing project protected from an empty overwrite.");
+ if(!Array.isArray(p.plans))throw Error("Invalid project");
+
  // Mark the browser backup as pending until cloud acknowledges this exact version.
  p.__cloudPending=true;
  try{await localPut(p)}catch(error){updateLabel("Device backup unavailable; saving to cloud: "+error.message)}
  try{
-  const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:(versions.get(p.id)||0);
+  const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:0;
   const doc=await remoteDocument(p);
   const restricted=role(p.id)==='user';
   if(role(p.id)==='none'&&owners.has(p.id))throw Error('Your access to this project has been removed.');
@@ -237,16 +250,20 @@ async function putImpl(p){
     p_plan_count:p.plans?.length||0,p_task_count:(p.plans||[]).reduce((sum,x)=>sum+(x.tasks?.length||0),0)
    });
   if(error)throw Error("Cloud save failed: "+error.message);
-  if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
-  versions.set(p.id,Number(data));
+  if(data===-1||data===null){
+   conflicts.add(p.id);
+   try{await preserveRecovery(p,"Concurrent online edit")}catch(e){console.warn("Recovery storage unavailable",e.message)}
+   $("mapConflictReload")?.classList.remove("hidden");const err=Error("Another device saved a newer version. Export your draft or open the latest version.");err.code="VERSION_CONFLICT";throw err;
+  }
+  versions.set(p.id,Number(data));contentKnown.set(p.id,hasContent(p));conflicts.delete(p.id);
   if(!owners.has(p.id)&&workspaceOwner)owners.set(p.id,user.id);
   p.__cloudVersion=Number(data);
   p.__cloudPending=false;
   try{await localPut(p)}catch(error){/* Cloud save succeeded; local device storage may be full. */}
-  updateLabel("Cloud saved ✓  "+new Date().toLocaleTimeString("en-AU",{hour:"2-digit",minute:"2-digit"}));
+  updateLabel("Saved","saved");
   return data;
  }catch(err){
-  updateLabel("Cloud sync failed — local safety copy retained. "+err.message,"error");
+  if(!project||project.id!==p.id)recoveryScanned=false;updateLabel("Not saved — "+err.message,"error");
   throw err;
  }
 }
@@ -258,122 +275,69 @@ async function put(p){
  try{return await next}finally{if(writes.get(id)===next)writes.delete(id)}
 }
 async function remove(id){
- if(!active)return localDelete(id);
+ requireSession();
  if(!canAdmin(id))throw Error('Only a project Admin can delete this project');
  const {error}=await client.from("map_projects").delete().eq("id",id);
  if(error)throw Error("Cloud deletion failed: "+error.message);
- versions.delete(id);
- // Deliberately keep the local backup to avoid accidental permanent loss.
+ versions.delete(id);contentKnown.delete(id);owners.delete(id);const backup=await localGet(id).catch(()=>null);if(backup){backup.__localOnly=true;await localPut(backup).catch(()=>{})}
 }
 async function ensureProject(id){
- if(!active)throw Error("Connect to cloud first.");
- const {data,error}=await client.from('map_projects').select('id').eq('id',id).maybeSingle();
- if(error)throw Error('Could not verify shared project: '+error.message);
- if(data)return true;
- if(!workspaceOwner)throw Error('This project is not yet in the cloud. Ask the URBANCARE owner to upload it.');
- const current=(typeof project!=='undefined'&&project?.id===id)?project:await localGet(id);
- if(!current)throw Error('Cannot find this project on this device.');
- if(typeof collect==='function'&&typeof project!=='undefined'&&project?.id===id)collect();
- if(!Array.isArray(current.plans))current.plans=[];
- if(!current.plans.length&&(current.image||current.tasks?.length||current.marks?.length))
-   current.plans.push({id:crypto.randomUUID(),name:'Original site image',image:current.image||'',tasks:current.tasks||[],marks:current.marks||[],folderId:null});
- await put(current);
- owners.set(id,user.id);
- updateLabel('Project published to cloud ✓');
- return true;
+ requireSession();const {data,error}=await client.from("map_projects").select("id").eq("id",id).maybeSingle();
+ if(error||!data)throw Error("This project is not available online. Return to Projects and reopen it.");return true;
 }
-async function uploadLocal(){
- if(!active){alert("Connect cloud first.");return}
- const local=await localAll();
- const {data,error}=await client.from("map_projects").select("id,version").limit(500);
- if(error)throw Error("Cannot verify existing cloud projects: "+error.message);
- const cloud=new Set((data||[]).map(x=>x.id));
- if(!workspaceOwner)throw Error('Only the URBANCARE workspace owner can upload new projects');
- const eligible=local.filter(p=>p?.id&&(Array.isArray(p.plans)||p.image||Array.isArray(p.tasks))&&!cloud.has(p.id));
- if(!eligible.length){alert("No unuploaded local projects found on this device.");return}
- if(!confirm("Upload "+eligible.length+" local project(s) to the secure cloud workspace? This keeps all local backups. Existing cloud projects will not be replaced."))return;
- const button=$("mapCloudUploadLocal");if(button)button.disabled=true;
- let done=0;const failed=[];
- try{
-  for(const p of eligible){
-   updateLabel("Uploading project "+(done+1)+"/"+eligible.length+": "+(p.title||"Untitled"));
-   versions.delete(p.id);
-   if(typeof migratePlans==="function")migratePlans(p);
-   try{await put(p);done++}catch(e){failed.push((p.title||p.id)+": "+e.message)}
-  }
-  if(done)await window.UCMapCloud.refreshScreen();
-  alert(done+" project(s) uploaded to cloud."+ (failed.length?"\nNot uploaded:\n"+failed.join("\n"):"")+"\nLocal backups were not deleted.");
- }finally{if(button)button.disabled=false}
-}
+function inProject(){return typeof project!=="undefined"&&project&&!$("projectWorkspace")?.classList.contains("hidden")}
 async function refreshScreen(){
- if(!active)return;
- if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden")){
-  // Leave open edits intact; refresh listing and check revisions after returning to Projects.
-  updateLabel("Cloud connected. Return to Projects to refresh the shared list.");
-  return;
- }
- await reloadProjects();
- updateLabel("Cloud connected · shared projects up to date");
-}
-async function syncNow(){
- if(!active)throw Error("Connect cloud first");
- if(typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden")){
-  await save();updateLabel("Latest project changes saved to cloud ✓");
- }else await refreshScreen();
+ if(!active||loading||refreshing||inProject())return;
+ refreshing=true;try{await reloadProjects();if(recoveryScanned)updateLabel("Up to date","saved")}catch(e){updateLabel("Unable to refresh projects — retrying automatically","error")}finally{refreshing=false}
 }
 async function checkRemote(){
- if(!active||typeof project==="undefined"||!project||document.getElementById("projectWorkspace").classList.contains("hidden")||writes.has(project.id))return;
- const {data,error}=await client.from("map_projects").select("version").eq("id",project.id).maybeSingle();
- if(error||!data)return;
- if(Number(data.version)!==Number(project.__cloudVersion)){
-  const work=window.UCMapWork;
-  if(work?.isDirty?.()||document.body.classList.contains('task-modal-open')){
-   updateLabel("New changes from another device. Finish your edits and reopen the project; don't overwrite until reconciled.");
-   return;
-  }
-  if(work?.reloadCurrent){await work.reloadCurrent();updateLabel("Latest changes loaded from your other device ✓")}
-  else updateLabel("Another device updated this project. Return to Projects and reopen it.");
- }
-}
-async function localMode(){
- if(!workspaceOwner)throw Error('Only the URBANCARE owner can access device backup mode.');
- if(active&&typeof project!=="undefined"&&project){try{await save()}catch(error){/* Offline: pending local backup is retained; let user switch to it. */}}
- active=false;localAuthorized=true;
- project=null;
- await reloadProjects();
- showHome();
- updateLabel("LOCAL BACKUP MODE. Changes here do not appear on other devices.");
+ if(!active||!inProject()||checking||writes.size||document.hidden)return;
+ checking=true;
+ try{
+  const id=project.id,work=window.UCMapWork;
+  if(conflicts.has(id))return;
+  if(work?.isDirty?.()){if(!work?.isSaving?.())await work?.retrySave?.().catch(()=>{});return}
+  const {data,error}=await client.from("map_projects").select("version").eq("id",id).maybeSingle();
+  if(error){updateLabel("Connection interrupted — retrying automatically","error");return}
+  if(!data){updateLabel("Project no longer available.","error");return}
+  if(!inProject()||project.id!==id||work?.isDirty?.()||work?.isSaving?.())return;
+  if(Number(data.version)!==Number(project.__cloudVersion)){
+   if(document.body.classList.contains("task-modal-open")){updateLabel("New edits available — close this task to load them");return}
+   if(await work?.reloadCurrent?.())updateLabel("Up to date","saved");
+  }else updateLabel("Saved","saved");
+ }finally{checking=false}
 }
 async function signOut(){
- if(!client)return;
- await client.auth.signOut();
- try{await window.UCCloud?.signOut?.()}catch(e){/* Project sign-out has already revoked its own session. */}
- active=false;workspaceOwner=false;localAuthorized=false;user=null;
- roles.clear();owners.clear();versions.clear();
- project=null;
- await reloadProjects();showHome();
- updateLabel("Signed out. Sign in again to access cloud projects.");
+ if(!client||!active)return;
+ if(inProject()){try{await save()}catch(e){if(!confirm("Latest changes are not saved online. Export your project if needed. Sign out anyway?"))return}}
+ await window.UCCloud.signOut();active=false;workspaceOwner=false;user=null;recoveryScanned=false;needsRetry=false;
+ roles.clear();owners.clear();versions.clear();mediaCache.clear();contentKnown.clear();conflicts.clear();project=null;
+ $("mapRecoveryExport")?.classList.add("hidden");$("mapConflictReload")?.classList.add("hidden");
+ for(const id of ["taskModal","projectReportBuilder","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog"])$(id)?.classList.add("hidden");
+ document.body.classList.remove("task-modal-open","plan-open","plan-focus","plan-mobile-task-list","mobile-menu-open");
+ updateLabel("");showGate("Sign in","Use your URBANCARE account to open your projects.",true);
 }
-async function cloudMode(){
- if(!active&&typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden"))await save();
- if(!await initialize())return connect();
- project=null;await reloadProjects();showHome();
+async function openLatest(){
+ if(!inProject()||!conflicts.has(project.id))return;
+ try{await preserveRecovery(project,"Latest conflicting edits");const id=project.id;await window.UCMapWork.discardAndReload(id);conflicts.delete(id);$("mapConflictReload")?.classList.add("hidden");updateLabel("Latest version opened. Recovery copy retained.","saved")}
+ catch(e){alert("Could not safely open latest version: "+e.message)}
+}
+function tick(){
+ if(document.hidden||loading)return;
+ if(needsRetry){void initialize();return}
+ if(!active)return;
+ if(inProject())checkRemote().catch(e=>updateLabel(e.message,"error"));else refreshScreen();
 }
 function setup(){
- $("mapCloudConnect")?.addEventListener("click",async()=>{
-  try{
-   if(active){if(confirm("Cloud is already connected. Refresh the shared project list?"))await cloudMode();}
-   else await connect();
-  }catch(error){alert("Cloud connection failed: "+error.message)}
- });
- $("mapCloudUploadLocal")?.addEventListener("click",()=>uploadLocal().catch(e=>alert("Upload failed: "+e.message)));
- $("mapCloudLocalMode")?.addEventListener("click",()=>localMode().catch(e=>alert(e.message)));
+ $("mapCloudConnect")?.addEventListener("click",()=>connect().catch(e=>alert(e.message)));
+ $("mapRetry")?.addEventListener("click",()=>void initialize());
  $("mapCloudSignOut")?.addEventListener("click",()=>{if(confirm("Sign out of URBANCARE Map & Tasks on this device?"))signOut().catch(e=>alert(e.message))});
- $("mapCloudSyncNow")?.addEventListener("click",()=>syncNow().catch(e=>alert("Cloud sync failed: "+e.message)));
- document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkRemote().catch(()=>{});if(active&&document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
- window.addEventListener("online",()=>{if(active){checkRemote().catch(()=>{});if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
- window.setInterval(()=>{if(active&&!document.hidden){if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{});else checkRemote().catch(()=>{})}},45000);
- $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
+ $("mapRecoveryExport")?.addEventListener("click",()=>exportRecovery().catch(e=>alert(e.message)));
+ $("mapConflictReload")?.addEventListener("click",()=>void openLatest());
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+ window.addEventListener("online",tick);window.addEventListener("focus",tick);
+ window.addEventListener("offline",()=>updateLabel("Offline — reconnect to save changes","error"));
+ window.setInterval(tick,8000);
 }
 async function changeOwnPassword(newPassword){
  if(!active||!client)throw Error('Sign in before changing your password');
@@ -389,5 +353,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,ensureProject,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();

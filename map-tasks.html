@@ -339,7 +339,8 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .report-builder-bottom{display:flex;gap:15px;align-items:center;flex-wrap:wrap;padding:18px 22px;border-top:1px solid #ddd}
 @media(max-width:640px){.report-task-toolbar .btn{margin-left:0}.report-builder-top,.report-builder-body,.report-builder-bottom{padding:15px}}
 .cloud-state{font-size:11px;color:#666}.top .btn.outline{font-size:12px;padding:8px 11px}@media(max-width:690px){.cloud-state{display:none}}
-.task-photo-phase{height:44px;max-width:86px;border:1px solid #bbb;border-radius:8px;background:#fff;padding:0 5px;font-size:11px}.activity-photo-stage{display:flex;align-items:center;gap:10px;color:#666;font-size:11px;margin:7px 0}.activity-photo-stage select{width:auto;max-width:160px;padding:6px}.report-extra-fields{display:grid;gap:12px;margin-bottom:18px}.report-extra-fields label{font-size:12px}.report-extra-fields textarea{display:block;width:100%;margin-top:4px;min-height:70px;font-size:13px}@media(max-width:650px){.task-photo-phase{max-width:75px;font-size:10px}}.map-cloud-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:12px 14px;border:1px solid #c9d2b6;border-left:5px solid #d8ff00;background:#f8fbf2;border-radius:10px}.map-cloud-descriptor{display:flex;flex-direction:column;gap:2px;min-width:0}.map-cloud-descriptor strong{font-size:12px;letter-spacing:.07em}.map-cloud-descriptor span{font-size:11px;color:#566052;overflow-wrap:anywhere}.map-cloud-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.map-cloud-actions button{min-height:38px;font-size:11px;padding:7px 10px}.map-cloud-actions button:not(.outline){background:#d8ff00;border-color:#111;color:#111}#mapCloudMode[data-mode="local"]{color:#9c4d2e}@media(max-width:760px){.map-cloud-bar{flex-direction:column;align-items:stretch;margin-bottom:9px;padding:10px}.map-cloud-actions{display:grid;grid-template-columns:1fr 1fr}.map-cloud-actions button{min-height:44px}.map-cloud-descriptor span{font-size:11px}}
+.task-photo-phase{height:44px;max-width:86px;border:1px solid #bbb;border-radius:8px;background:#fff;padding:0 5px;font-size:11px}.activity-photo-stage{display:flex;align-items:center;gap:10px;color:#666;font-size:11px;margin:7px 0}.activity-photo-stage select{width:auto;max-width:160px;padding:6px}.report-extra-fields{display:grid;gap:12px;margin-bottom:18px}.report-extra-fields label{font-size:12px}.report-extra-fields textarea{display:block;width:100%;margin-top:4px;min-height:70px;font-size:13px}@media(max-width:650px){.task-photo-phase{max-width:75px;font-size:10px}}.map-account-actions{margin-left:auto;justify-content:flex-end;min-width:0}.map-save-status{font-size:12px;color:#68736a;max-width:360px;overflow-wrap:anywhere}.map-save-status[data-state="saved"]{color:#286443}.map-save-status[data-state="error"]{color:#a0372d;font-weight:650}.map-account-email{font-size:12px;color:#555;overflow-wrap:anywhere}.map-login-gate{display:grid;place-items:center;min-height:65vh;padding:20px}.map-login-card{width:min(100%,420px);background:#fff;border:1px solid #d9ddd5;border-radius:16px;padding:28px;box-shadow:0 12px 40px #1111110b}.map-login-logo{width:210px;max-width:100%;display:block;margin:0 0 15px}.map-login-card h1{font-size:30px}.map-login-card .btn{min-height:44px;width:100%;margin-top:10px}.map-auth-locked .mobile-bottom-nav,.map-auth-locked .mobile-action-fab,.map-auth-locked .mobile-more-sheet{display:none!important}@media(max-width:690px){.map-account-actions{width:100%;margin-left:0;justify-content:flex-start;gap:8px}.map-account-email{display:none!important}.map-save-status{flex:1;min-width:105px;font-size:11px;max-width:100%}.map-login-gate{padding:10px 0;min-height:55vh}.map-login-card{padding:22px}.map-account-actions .back{font-size:11px}.map-account-actions .btn{min-height:35px}}
+
 .people-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0}
 .people-actions .btn{min-height:43px}.people-actions #peopleStatus{font-size:12px}
 .people-roster-head{display:grid;grid-template-columns:minmax(160px,2fr) minmax(75px,.6fr) minmax(140px,1.4fr);gap:12px;padding:10px 12px;background:#f4f4f3;color:#666;font-size:10px;font-weight:700;letter-spacing:.06em}
@@ -364,22 +365,23 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .uc-member-restricted #projectSettingsView>.settings-card:not(#projectPeopleCard){display:none!important}
 .uc-member-restricted #newPlanButton,.uc-member-restricted #newFolderButton,.uc-member-restricted #deleteTask,.uc-member-restricted #removePlan,.uc-member-restricted #renamePlan,.uc-member-restricted #movePlan,.uc-member-restricted #deleteProject,.uc-member-restricted #addChecklistItem,.uc-member-restricted #moveSelectedTaskPin,.uc-member-restricted .entry-remove,.uc-member-restricted .check-item button{display:none!important}
 @media(max-width:740px){.people-roster-head{display:none}.people-member-row{grid-template-columns:1fr auto;gap:8px}.people-member-actions{grid-column:1/-1}.people-dialog{padding:18px}.people-member-info strong{font-size:15px}}
-</style><link rel="stylesheet" href="./map-mobile.css?v=1"></head><body>
-<header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions"><button type="button" class="btn outline" onclick="window.UCMapCloud?.connect()" title="Connect owner login to synchronize generated PDFs">☁ Connect archive</button><span data-cloud-status class="cloud-state">Cloud archive not connected</span><a class="back" href="./">← Back to Reports</a></div></header>
-<main class="shell"><div id="mapCloudBar" class="map-cloud-bar no-print"><div class="map-cloud-descriptor"><strong id="mapCloudMode">○ LOCAL DEVICE</strong><span id="mapCloudStatus" role="status">Connecting cloud workspace…</span></div><div class="map-cloud-actions"><button id="mapCloudConnect" class="btn outline" type="button">Connect cloud</button><button id="mapCloudUploadLocal" class="btn hidden" type="button">↑ Upload local projects</button><button id="mapCloudSyncNow" class="btn outline hidden" type="button">↻ Sync now</button><button id="mapCloudLocalMode" class="btn outline hidden" type="button">Local backups</button><button id="mapCloudReturn" class="btn hidden" type="button">Return to cloud</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button></div></div>
-<section id="projectHome" class="project-home">
+</style><link rel="stylesheet" href="./map-mobile.css?v=1"></head><body class="map-auth-locked">
+<header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back" href="./">← Back to Reports</a></div></header>
+<main class="shell">
+ <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
+ <section id="projectHome" class="project-home hidden">
  <div class="home-title"><div><div class="eyebrow">URBANCARE REPORTS / PROJECTS</div><h1>Projects <span id="homeCount" class="muted"></span></h1><p>Site drawings, image markups and task records. Choose a project to continue.</p></div><button class="btn" type="button" id="homeNewProject">+ New project</button></div>
  <div class="home-tools"><div class="home-search"><label for="homeSearch">Search projects</label><input id="homeSearch" type="search" placeholder="Project, client, service or site"></div>
  <div><label for="homeStatus">Filter</label><select id="homeStatus"><option value="all">All projects</option><option value="current">Current</option><option value="completed">Completed</option></select></div>
  <div><label for="homeSort">Sort</label><select id="homeSort"><option value="updated">Recently updated</option><option value="name">Project name A–Z</option><option value="created">Newest created</option></select></div>
  </div>
  <div id="projectCards" class="project-cards"></div>
- <p class="muted home-disclaimer">Signed-in cloud projects are available from phone and desktop. Existing device-only projects can be uploaded using the cloud toolbar. Export backups regularly.</p>
+ <p class="muted home-disclaimer">Projects are saved automatically and available on your signed-in devices.</p>
 </section>
 <div id="projectWorkspace" class="hidden">
 <div class="headerline"><div><div class="eyebrow">URBANCARE / PROJECT WORKSPACE</div><h1 id="workspaceTitle">Project</h1><p id="workspaceSubtitle">Plans, site photographs, task pins and observations.</p></div>
 <div class="actions"><button class="btn outline" type="button" id="backToProjects">← Projects</button><button class="btn outline" id="newProject">+ New project</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
-<div class="notice">WORKSPACE — Signed-in cloud projects synchronize between devices. Local backups stay on your device. Check the cloud status before leaving site. PDF reports can be published to the shared Reports/BPL archive.</div>
+
 <div class="project-inside">
 <nav class="inside-nav no-print" aria-label="Project sections">
  <strong id="insideProjectLabel">PROJECT</strong>
@@ -438,9 +440,9 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
  </div>
  <div class="settings-card">
   <div class="settings-card-title"><h3>Project records &amp; data</h3><span>PROJECT ADMIN</span></div>
-  <p class="muted">Switch between shared projects, import backups or delete projects. In cloud mode, work and attachments are stored in Supabase; local device backups are preserved.</p>
+  <p class="muted">Switch between projects, import a project backup or delete a project.</p>
   <div class="settings-record-actions"><div><label for="projectSelect">Saved projects</label><select id="projectSelect"></select></div><button id="deleteProject" type="button" class="btn danger">Delete project</button><label class="btn outline" for="importProject" style="cursor:pointer">Import backup</label><input id="importProject" type="file" accept=".json,application/json" style="display:none"></div>
-  <p class="muted" style="margin-top:14px">Export backups regularly. Project cloud access uses your signed-in owner account. Email notifications and offline synchronization are not enabled.</p>
+  <p class="muted" style="margin-top:14px">Export a project if you need a separate backup. Access is managed in People.</p>
  </div>
 </section>
 <div id="planEditor" class="hidden">
@@ -504,7 +506,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <input id="activityPhotoInput" type="file" accept="image/*" multiple hidden>
 <input id="activityVideoInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm" multiple hidden>
 <input id="activityFileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip,.png,.jpg,.jpeg,application/pdf,text/plain" multiple hidden></div>
-<p class="task-upload-note">Cloud mode saves attachments privately. In local mode, attachments remain on this device. Videos and files: 8 MB per file.</p>
+<p class="task-upload-note">Attachments are saved privately to the project. Videos and files: 8 MB per file.</p>
      <div id="modalActivity" class="activity-feed"></div>
      <div class="activity-compose"><textarea id="activityMessage" maxlength="5000" placeholder="Write a comment, observation or progress update…"></textarea><button class="btn" id="postActivity" type="button">Post comment</button></div>
     </section>
@@ -559,7 +561,7 @@ const $=id=>document.getElementById(id);
   }
   composer.append(row);
   const note=document.createElement('div');note.className='task-composer-notice';
-  note.textContent='Cloud mode: secure storage · Local mode: device only · Max 8 MB per file';
+  note.textContent='Attachments are saved automatically · Max 8 MB per file';
   composer.append(note);main.append(composer);
   $('taskAttachMenuButton').textContent='+';
   $('taskAttachMenuButton').setAttribute('aria-label','Attach photos, video, files or links');
@@ -574,85 +576,73 @@ const key='urbancare-map-tasks-trial-v1';
 function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
 function message(text){$('status').textContent=text}
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(key,1);r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-function dbAll(){return window.UCMapCloud?.allProjects()||new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-function dbPut(p){return window.UCMapCloud?.put(p)||new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').put(p);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
-function dbDelete(id){return window.UCMapCloud?.remove(id)||new Promise((resolve,reject)=>{const r=db.transaction('projects','readwrite').objectStore('projects').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function dbAll(){if(!window.UCMapCloud?.isActive())throw Error('Sign in to load projects');return window.UCMapCloud.allProjects()}
+function dbPut(p){if(!window.UCMapCloud?.isActive())throw Error('Sign in to save projects');return window.UCMapCloud.put(p)}
+function dbDelete(id){if(!window.UCMapCloud?.isActive())throw Error('Sign in to delete projects');return window.UCMapCloud.remove(id)}
 function blankProject(){return{id:uuid(),title:'Untitled project',client:'',site:'',service:Object.keys(TYPES)[0],image:'',tasks:[],marks:[],plans:[],folders:[],assets:[],forms:[],projectStatus:'current',projectCode:'',projectTimezone:'Australia/Sydney',projectMeasurement:'metric',projectCurrency:'AUD',projectWorkDays:'all',projectNotes:'',favorite:false,created:Date.now(),updated:Date.now()}}
 async function reloadProjects(){all=await dbAll();all.sort((a,b)=>b.updated-a.updated);const pick=$('projectSelect');const prior=project?.id;pick.replaceChildren(...all.map(p=>new Option((p.title||'Untitled')+' · '+(p.client||'No client'),p.id)));if(prior&&all.some(p=>p.id===prior))pick.value=prior;renderProjectCards()}
 function initClients(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');$('clientList').replaceChildren(...list.filter(x=>x.name).map(c=>new Option(c.name)))}catch(e){}}
-function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';collect();scheduleSave()}}catch(e){}}
-function collect(){if(!project)return;project.title=$('projectTitle').value;project.client=$('client').value;project.site=$('site').value;project.service=$('service').value;project.projectStatus=$('projectStatus').value;for(const id of ['projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])project[id]=$(id).value;syncOpenedPlan()}
-let lastStoredId='',lastStoredSignature='',saveChain=Promise.resolve(),savingCount=0;
+function applyClient(){try{const list=JSON.parse(localStorage.getItem('urbancare-client-directory-v1')||'[]');const record=list.find(c=>c.name?.toLowerCase()===$('client').value.trim().toLowerCase());if(record&&!$('site').value.trim()){$('site').value=record.site||'';project.site=$('site').value;showWorkspaceHeader();scheduleSave()}}catch(e){}}
+function collect(){if(project)syncOpenedPlan()}
+let lastStoredId='',lastStoredSignature='',saveChain=Promise.resolve(),savingCount=0,openingProject=false,creatingProject=false;
 function projectSignature(p){
- if(!p)return '';
- const v=JSON.parse(JSON.stringify(p));
- for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty','image','tasks','marks'])delete v[key];
+ if(!p)return '';const v=JSON.parse(JSON.stringify(p));
+ for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty','__accountId','image','tasks','marks'])delete v[key];
  return JSON.stringify(v);
 }
-function projectIsDirty(){return !!project&&(!!project.__cloudPending||lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature)}
+function projectIsDirty(){if(!project)return false;collect();return !!project.__cloudPending||lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature}
+function state(msg,kind="normal"){message(msg);window.UCMapCloud?.setStatus(msg,kind)}
 function scheduleSave(){
- clearTimeout(saveTimer);
- message('Saving…');
- saveTimer=setTimeout(()=>{void save().catch(error=>console.error('Project cloud autosave failed:',error))},600);
+ if(!project)return;collect();clearTimeout(saveTimer);state('Saving…');
+ saveTimer=setTimeout(()=>{saveTimer=null;void save().catch(e=>console.warn('Autosave pending',e.message))},250);
 }
 function save(){
- if(!project)return saveChain;
- collect();
- const target=project,signature=projectSignature(target);
- if(!target.__cloudPending&&lastStoredId===target.id&&signature===lastStoredSignature)return saveChain;
- const snapshot=JSON.parse(JSON.stringify(target));
- snapshot.updated=Date.now();
+ clearTimeout(saveTimer);saveTimer=null;if(!project)return saveChain.catch(()=>{});
+ collect();const target=project;
  const job=saveChain.catch(()=>{}).then(async()=>{
-  // A previous save for this project may have advanced the cloud revision.
-  // Only use the revision actually opened or saved on THIS device.
-  // Never borrow a newer remote revision, as that could overwrite work from another device.
-  if(Number.isInteger(target.__cloudVersion))snapshot.__cloudVersion=target.__cloudVersion;
+  if(project!==target)return;
+  collect();const signature=projectSignature(target);
+  if(!target.__cloudPending&&lastStoredId===target.id&&signature===lastStoredSignature)return;
+  if(window.UCMapCloud?.isConflict(target.id)){await window.UCMapCloud.preserveRecovery(target,'Latest conflicting draft');state('Another device saved a newer version. Draft retained for recovery.','error');throw Error('Open the latest version when ready.')}
+  const snapshot=JSON.parse(JSON.stringify(target));snapshot.updated=Date.now();
+  savingCount++;state('Saving…');
   try{
-   savingCount++;
    await dbPut(snapshot);
-   if(project===target){
-    target.__cloudVersion=snapshot.__cloudVersion;
-    target.__cloudPending=snapshot.__cloudPending;
-    target.updated=snapshot.updated;
-    lastStoredId=target.id;lastStoredSignature=signature;
-   }
-   message(window.UCMapCloud?.isActive()?'Saved to cloud ✓':'Saved on this device ✓');
-   await reloadProjects();
-  }catch(error){
-   message('CLOUD SAVE FAILED — '+error.message);
-   if(window.UCMapCloud?.isActive())$('mapCloudStatus').textContent='Not synced — '+error.message;
-   throw error;
-  }finally{savingCount--}
+   if(project===target){target.__cloudVersion=snapshot.__cloudVersion;target.__cloudPending=false;target.updated=snapshot.updated;lastStoredId=target.id;lastStoredSignature=signature;if(projectIsDirty())scheduleSave();else state('Saved','saved')}
+  }catch(error){if(project===target)target.__cloudPending=true;state('Not saved — '+error.message,'error');throw error}
+  finally{savingCount--}
  });
- saveChain=job;
- return job;
+ saveChain=job;return job;
 }
+async function flushSave(){if(!project)return;await save();while(projectIsDirty())await save()}
 async function reloadCurrentCloudProject(){
- if(!window.UCMapCloud?.isActive()||!project||projectIsDirty()||savingCount)return false;
- const id=project.id,planId=openedPlanId;
- if(document.body.classList.contains('task-modal-open'))return false;
- await choose(id);
- if(planId&&project.plans?.some(p=>p.id===planId))await openPlan(planId);
+ if(!window.UCMapCloud?.isActive()||!project||projectIsDirty()||savingCount||openingProject||document.body.classList.contains('task-modal-open'))return false;
+ const id=project.id,planId=openedPlanId,section=document.querySelector('.inside-nav-btn.active')?.dataset.section||'plans';
+ await choose(id);if(project?.id!==id)return false;
+ if(planId&&project.plans?.some(p=>p.id===planId))await openPlan(planId);else if(section!=='plans')showProjectSection(section);
  return true;
 }
-window.UCMapWork={isDirty:projectIsDirty,reloadCurrent:reloadCurrentCloudProject};
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&project&&projectIsDirty()){
-  clearTimeout(saveTimer);
-  void save().catch(error=>console.warn('Background autosave pending on device',error.message));
- }
-});
+async function discardAndReload(id){
+ clearTimeout(saveTimer);saveTimer=null;await saveChain.catch(()=>{});
+ if(taskModalOpen)closeTaskModal();project=null;openedPlanId=null;selected=null;lastStoredId='';lastStoredSignature='';await choose(id);
+}
+window.UCMapWork={isDirty:projectIsDirty,isSaving:()=>savingCount>0||!!saveTimer||openingProject,retrySave:()=>save(),reloadCurrent:reloadCurrentCloudProject,discardAndReload};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&projectIsDirty())void save().catch(e=>console.warn('Background autosave pending',e.message))});
+window.addEventListener('pagehide',()=>{if(project&&projectIsDirty())void save().catch(()=>{})});
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
 async function choose(id){
- clearTimeout(saveTimer);if(project)await save();
- const chosen=all.find(p=>p.id===id);if(!chosen)throw Error('Project no longer appears in the shared workspace. Refresh the project list.');
- project=chosen.__cloudOnly&&window.UCMapCloud?.isActive()?await window.UCMapCloud.open(id):chosen;
- migratePlans(project);openedPlanId=null;selected=null;zoom=1;folderChoice='all';
- $('projectTitle').value=project.title;$('client').value=project.client;$('site').value=project.site;$('service').value=project.service;
- $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;lastStoredId=project.id;lastStoredSignature=projectSignature(project);
- showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();
+ if(openingProject)return;openingProject=true;
+ try{
+  if(project)await flushSave();if(!window.UCMapCloud?.isActive())throw Error('Sign in to open projects');
+  state('Opening project…');const next=await window.UCMapCloud.open(id);
+  migratePlans(next);project=next;openedPlanId=null;selected=null;zoom=1;folderChoice='all';
+  project.image=project.image||'';project.tasks=Array.isArray(project.tasks)?project.tasks:[];project.marks=Array.isArray(project.marks)?project.marks:[];
+  $('projectTitle').value=project.title||'Untitled project';$('client').value=project.client||'';$('site').value=project.site||'';$('service').value=project.service||Object.keys(TYPES)[0];
+  $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;
+  lastStoredId=project.id;lastStoredSignature=projectSignature(project);
+  showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();state('Saved','saved');
+ }catch(error){state('Could not open project: '+error.message,'error');throw error}finally{openingProject=false}
 }
-
 function migratePlans(p){
  if(!Array.isArray(p.plans))p.plans=[];
  if(!Array.isArray(p.folders))p.folders=[];
@@ -892,13 +882,13 @@ async function addLibraryFiles(id,kind){
  const input=$(id),files=Array.from(input.files||[]);input.value='';if(!project)return;
  for(const file of files){
   try{
-   if(file.size>8*1024*1024)throw Error('8 MB per file maximum in this local trial');
+   if(file.size>8*1024*1024)throw Error('8 MB per file maximum');
    if(kind==='photo'&&!file.type.startsWith('image/'))throw Error('Only image files are accepted here');
    const contents=kind==='photo'?await resizeImage(file,1500):await readAttachment(file);
    const asset={id:uuid(),name:file.name,kind,created:Date.now()};
    if(kind==='photo')asset.image=contents;else asset.fileData=contents;
    project.assets.push(asset);
-   try{await dbPut({...project,updated:Date.now()})}catch(e){project.assets.pop();throw Error('Browser storage full. Try a smaller file or export a backup')}
+   await save()
   }catch(err){alert('Failed to add '+file.name+': '+err.message)}
  }
  await reloadProjects();renderProjectCollection(kind==='photo'?'photos':kind==='spec'?'specs':'files');
@@ -1143,15 +1133,11 @@ async function addLocalAttachments(inputId,type){
   try{
    if(type==='video'&&!/^video\/(mp4|webm|quicktime)$/i.test(file.type)&&!/\.(mov|mp4|webm)$/i.test(file.name))throw Error('Unsupported video type');
    if(type==='file'&&!/\.(pdf|docx?|xlsx?|txt|csv|zip|png|jpe?g)$/i.test(file.name))throw Error('File type not supported in this trial');
-   if(file.size>MAX_TASK_ATTACHMENT)throw Error('Maximum file size is 8 MB. Larger videos require cloud storage, which is not connected yet.');
+   if(file.size>MAX_TASK_ATTACHMENT)throw Error('Maximum file size is 8 MB.');
    const fileData=await readAttachment(file);
    const active=project.tasks.find(x=>x.id===taskId);if(!active)break;
    (active.activity||(active.activity=[])).push({id:uuid(),type,fileName:file.name,fileData,created:Date.now()});
-   await save(); // Report browser quota failures while file is still present and can be removed.
-   if($('status').textContent.startsWith('Save failed')){
-    active.activity.pop();await save();
-    throw Error('Browser storage is full. Attachment was not saved; try a smaller file.');
-   }
+   await save(); // Retain failed uploads for automatic retry and recovery.
   }catch(err){alert('Could not attach '+file.name+': '+err.message)}
  }
  if(selected===taskId&&taskModalOpen)renderModalExtras();
@@ -1225,23 +1211,18 @@ $('clearDrawing').onclick=()=>{if(project.marks.length&&confirm('Clear all annot
 $('zoomIn').onclick=()=>{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()};
 $('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()};
 $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
-for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{collect();if(id==='service'&&openedPlanId)renderDetail();if(id==='projectTitle'||id==='client'||id==='site')showWorkspaceHeader();scheduleSave()});
+for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{if(!project)return;const value=$(id).value;if(id==='projectTitle'&&!value.trim())return;project[id==='projectTitle'?'title':id]=value;if(id==='service'&&openedPlanId)renderDetail();if(['projectTitle','client','site'].includes(id))showWorkspaceHeader();scheduleSave()});
+$('projectTitle').addEventListener('blur',()=>{if(project&&!$('projectTitle').value.trim())$('projectTitle').value=project.title||'Untitled project'});
 $('client').addEventListener('change',applyClient);
 $('newProject').onclick=async()=>{
- if(window.UCMapCloud?.isActive()&&!window.UCMapCloud.canCreate()){alert('Only the workspace owner can create projects.');return}
- try{
-  if(project)await save();
-  const created=blankProject();
-  project=null; // Never collect stale form fields from the previous project.
-  lastStoredId='';lastStoredSignature='';
-  await dbPut(created);
-  await reloadProjects();
-  await choose(created.id);
-  message('Project created and saved to cloud ✓');
- }catch(error){alert('Could not create project: '+error.message)}
+ if(!window.UCMapCloud?.canCreate())return alert('Only the workspace owner can create projects.');
+ if(creatingProject)return;const title=prompt('Project name','');if(!title?.trim())return;
+ creatingProject=true;
+ try{if(project)await flushSave();const created=blankProject();created.title=title.trim().slice(0,150);await dbPut(created);await choose(created.id);state('Saved','saved')}
+ catch(e){alert('Could not create project: '+e.message)}finally{creatingProject=false}
 };
 $('homeNewProject').onclick=()=> $('newProject').click();
-$('backToProjects').onclick=async()=>{if(project)await save();showHome()};
+$('backToProjects').onclick=async()=>{try{if(project)await flushSave();await reloadProjects();project=null;openedPlanId=null;selected=null;showHome();state('Up to date','saved')}catch(e){alert('Could not return to Projects: '+e.message)}};
 function showHome(){$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
 function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27)}
 function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');showWorkspaceHeader();window.scrollTo({top:0,behavior:'instant'})}
@@ -1262,19 +1243,28 @@ function renderProjectCards(){
   const stats=document.createElement('span');stats.className='taskstats';const count=p.__cloudOnly?p.cloudTaskCount:(p.plans?.length?p.plans.reduce((n,x)=>n+(x.tasks?.length||0),0):p.tasks?.length||0);stats.textContent=(p.__cloudOnly?p.cloudPlanCount:(p.plans?.length||0))+' plans · '+count+' tasks';foot.append(status,stats);card.append(foot);
   const fav=document.createElement('button');fav.type='button';fav.className='favorite'+(p.favorite?' on':'');fav.textContent=p.favorite?'★':'☆';fav.title=p.favorite?'Remove favourite':'Add favourite';fav.setAttribute('aria-label',fav.title);
   fav.onclick=async event=>{event.stopPropagation();try{const full=p.__cloudOnly?await window.UCMapCloud.open(p.id):p;full.favorite=!full.favorite;await dbPut(full);await reloadProjects()}catch(e){alert('Could not update project: '+e.message)}};card.append(fav);
-  card.onclick=()=>choose(p.id);
-  card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(p.id)}};
+  card.onclick=()=>choose(p.id).catch(e=>alert(e.message));
+  card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(p.id).catch(err=>alert(err.message))}};
   root.append(card);
  }
 }
 for(const id of ['homeSearch','homeStatus','homeSort'])$(id).addEventListener(id==='homeSearch'?'input':'change',renderProjectCards);
-$('projectSelect').onchange=e=>choose(e.target.value);
-$('deleteProject').onclick=async()=>{if(!project||!confirm(window.UCMapCloud?.isActive()?'Delete this shared project from the cloud? A local safety backup will remain on this device.':'Delete this project from this browser?'))return;const id=project.id;try{await dbDelete(id);project=null;all=await dbAll();await reloadProjects();if(all.length)await choose(all[0].id);else{project=null;showHome()}}catch(e){alert('Delete failed: '+e.message)}};
+$('projectSelect').onchange=e=>choose(e.target.value).catch(err=>alert(err.message));
+$('deleteProject').onclick=async()=>{if(!project||!confirm('Delete this project from the website? This removes it for all assigned users.'))return;const id=project.id;try{await flushSave();await dbDelete(id);project=null;openedPlanId=null;selected=null;await reloadProjects();showHome()}catch(e){alert('Delete failed: '+e.message)}};
 $('printProject').onclick=()=>window.print();
 $('downloadBackup').onclick=()=>{if(!project)return;collect();const blob=new Blob([JSON.stringify({urbancareTrialVersion:1,project},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='URBANCARE_Map_'+(project.title||'Project').replace(/[^a-z0-9-]/gi,'_').slice(0,50)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};
-$('importProject').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.urbancareTrialVersion!==1||!data.project||!Array.isArray(data.project.tasks)||!Array.isArray(data.project.marks))throw Error('Not a URBANCARE Map & Tasks backup');const p=data.project;p.id=uuid();p.updated=Date.now();await dbPut(p);await reloadProjects();await choose(p.id);message('Backup imported as a separate project')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
-(async()=>{try{db=await openDB();initClients();await new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve()});window.UCMapCloud?.setup();try{await window.UCMapCloud?.initialize()}catch(error){console.warn('Cloud login unavailable',error);$('mapCloudStatus').textContent='Cloud unavailable — local backups remain accessible.'}try{await reloadProjects()}catch(error){console.warn('Cloud project listing unavailable',error);if(window.UCMapCloud?.isActive())await window.UCMapCloud.localMode();else throw error}showHome()}catch(e){message('Startup issue: '+e.message);alert('Workspace could not load: '+e.message+'\\nYour local project backups have not been erased.')}})();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261223-fix4" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261223-teamfinal" defer></script><script src="./map-cloud-sync.js?v=20261223-sync5" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+$('importProject').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  if(!window.UCMapCloud?.canCreate())throw Error('Only the workspace owner can import projects');
+  if(project)await flushSave();const data=JSON.parse(await file.text()),copies=data.urbancareRecoveryVersion===1?data.projects:data.urbancareTrialVersion===1?[data.project]:[];
+  if(!Array.isArray(copies)||!copies.length)throw Error('Not a URBANCARE project backup');
+  let first=null;for(const source of copies){if(!source||(!Array.isArray(source.plans)&&!Array.isArray(source.tasks)))throw Error('Invalid project backup');const p=JSON.parse(JSON.stringify(source));p.id=uuid();p.updated=Date.now();for(const key of ['__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty','__accountId'])delete p[key];migratePlans(p);p.title=p.title||'Recovered project';p.tasks=p.tasks||[];p.marks=p.marks||[];await dbPut(p);if(!first)first=p.id}
+  if(first)await choose(first);state('Backup imported and saved','saved');
+ }catch(err){alert('Could not import: '+err.message)}e.target.value='';
+};
+(async()=>{try{db=await openDB().catch(e=>{console.warn('Optional recovery storage unavailable',e);return null});initClients();await new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve()});if(!window.UCMapCloud)throw Error('Website project service unavailable. Refresh to retry.');window.UCMapCloud.setup();await window.UCMapCloud.initialize()}catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable'}})();
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261223-online2" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261223-online2" defer></script><script src="./map-cloud-sync.js?v=20261223-online2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. A new account receives a one-time temporary password.</p>
@@ -1305,4 +1295,4 @@ $('importProject').onchange=async e=>{const file=e.target.files[0];if(!file)retu
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261223-sync5" defer></script></body></html>
+</div><script src="./map-people.js?v=20261223-online2" defer></script></body></html>
