@@ -89,11 +89,13 @@ async function loadPeople(){
      };
      actions.append(select);
     }
-    if(result.canGrantAdmin||m.role==="user"){
+    if(result.canGrantAdmin){
      actions.append(btn("Reset password",async()=>{
       if(!confirm("Reset the sign-in password for "+m.email+"? This changes their password across every URBANCARE project, not just this one."))return;
       try{const x=await request("reset",{userId:m.user_id});credentials(m.email,x.temporaryPassword,x.message)}catch(e){alert(e.message)}
      },"btn outline people-mini"));
+    }
+    if(result.canGrantAdmin||m.role==="user"){
      actions.append(btn("Remove",async()=>{
       if(!confirm("Remove "+m.email+" from this project? They will lose access to this project."))return;
       try{await request("remove",{userId:m.user_id});await loadPeople()}catch(e){alert(e.message)}
