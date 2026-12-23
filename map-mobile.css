@@ -174,3 +174,11 @@
 @media print{
  .mobile-bottom-nav,.mobile-more-sheet,.mobile-task-tabs,.mobile-action-fab,.mobile-task-camera{display:none!important}
 }
+
+/* Larger move targets and visible relocation feedback on phones. */
+@media(max-width:760px){
+ #planEditor #tools [data-tool="move"].active{background:#d8ff00!important;color:#111!important;border-color:#111!important}
+ #planEditor #tools [data-tool="move"] span{font-size:24px!important}
+ #planEditor .stage:has(.pin[style*="touch-action: none"]) .pin{min-width:43px;min-height:43px}
+ #moveSelectedTaskPin{width:100%;min-height:47px;margin-top:9px}
+}
