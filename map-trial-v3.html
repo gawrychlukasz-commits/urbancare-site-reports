@@ -1005,13 +1005,44 @@ $('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task
 $('taskFilter').onchange=renderTasks;
 function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
 function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();$('taskTitle').focus()}
-function setTool(name){tool=name;document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
+function setTool(name){tool=name;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
  $('stage').classList.toggle('prompt-cursor',name==='pin');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Click anywhere on the photo to create a task pin.',select:'Click a task pin to see its details.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||''}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-const stage=$('stage');stage.addEventListener('pointerdown',event=>{if(!project?.image||event.target.closest('button'))return;const p=localPoint(event);if(tool==='pin'){addTask(p);return}if(!['pen','arrow','rect','circle'].includes(tool))return;event.preventDefault();stage.setPointerCapture(event.pointerId);pointerStart=p;working={type:tool,from:p,to:p,points:[p]};drawMarks()});
-stage.addEventListener('pointermove',event=>{if(!working)return;const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);drawMarks()});
-stage.addEventListener('pointerup',event=>{if(!working)return;if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);project.marks.push(working);working=null;drawMarks();scheduleSave()});
-stage.addEventListener('pointercancel',()=>{working=null;drawMarks()});
+const stage=$('stage');stage.style.touchAction='pan-x pan-y';
+let pendingTouchPin=null;
+function syncDrawingTouchAction(){const canvas=$('stage');if(canvas)canvas.style.touchAction=['pen','arrow','rect','circle'].includes(tool)?'none':'pan-x pan-y'}
+stage.addEventListener('pointerdown',event=>{
+ if(!project?.image||event.target.closest('button'))return;
+ const p=localPoint(event);
+ if(tool==='pin'){
+  if(event.pointerType==='touch'){
+   if(pendingTouchPin)pendingTouchPin=null;
+   else pendingTouchPin={id:event.pointerId,x:event.clientX,y:event.clientY,point:p};
+   return;
+  }
+  addTask(p);return;
+ }
+ if(!['pen','arrow','rect','circle'].includes(tool))return;
+ event.preventDefault();stage.setPointerCapture(event.pointerId);pointerStart=p;
+ working={type:tool,from:p,to:p,points:[p]};drawMarks()
+});
+stage.addEventListener('pointermove',event=>{
+ if(pendingTouchPin&&event.pointerId===pendingTouchPin.id&&Math.hypot(event.clientX-pendingTouchPin.x,event.clientY-pendingTouchPin.y)>12)pendingTouchPin=null;
+ if(!working)return;const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);drawMarks()
+});
+stage.addEventListener('pointerup',event=>{
+ if(pendingTouchPin&&event.pointerId===pendingTouchPin.id){
+  const tap=pendingTouchPin;pendingTouchPin=null;
+  if(tool==='pin'&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<12)addTask(localPoint(event));
+  return;
+ }
+ if(!working)return;
+ if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);
+ const p=localPoint(event);working.to=p;
+ if(working.type==='pen')working.points.push(p);
+ project.marks.push(working);working=null;drawMarks();scheduleSave()
+});
+stage.addEventListener('pointercancel',()=>{pendingTouchPin=null;working=null;drawMarks()});
 function drawMarks(){const svg=$('drawing');svg.replaceChildren();for(const mark of [...project.marks,...(working?[working]:[])]){const el=(tag,attrs)=>{const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);svg.append(x);return x};const x1=mark.from.x*1000,y1=mark.from.y*1000,x2=mark.to.x*1000,y2=mark.to.y*1000;const common={stroke:'#e30027','stroke-width':'5',fill:'none','stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'};
  if(mark.type==='pen')el('polyline',{...common,points:mark.points.map(p=>(p.x*1000)+','+(p.y*1000)).join(' ')});
  if(mark.type==='rect')el('rect',{...common,x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.abs(x2-x1),height:Math.abs(y2-y1)});
