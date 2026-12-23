@@ -15,7 +15,7 @@ const reply = (status,body) => new Response(JSON.stringify(body),{status,headers
 const uuid = v => typeof v === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const escapeHtml = v => String(v || "").replace(/[&<>"']/g,c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 function getTransport() {
- const key=Deno.env.get("RESEND_API_KEY");
+ const key=(Deno.env.get("RESEND_API_KEY")||"").trim();
  return key?{key}:null;
 }
 function makeMail(project,member,link) {
@@ -27,8 +27,26 @@ function makeMail(project,member,link) {
  return {subject,text,html};
 }
 async function deliver(transport,email,mail,attemptId){
- const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+transport.key,"Content-Type":"application/json","Idempotency-Key":attemptId},body:JSON.stringify({from:"URBANCARE <"+SENDER+">",to:[email],reply_to:SENDER,subject:mail.subject,html:mail.html,text:mail.text}),signal:AbortSignal.timeout(15000)});
- if(!response.ok){console.error("invitation-provider-status",response.status);throw Error("Email provider did not accept the invitation. Check the verified sender and sending key.")}
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+transport.key,"Content-Type":"application/json","Idempotency-Key":attemptId},body:JSON.stringify({from:"URBANCARE <"+SENDER+">",to:[email],subject:mail.subject,html:mail.html,text:mail.text}),signal:AbortSignal.timeout(15000)});
+ if(!response.ok){
+  // Provider error messages can contain request details. Never return or log raw bodies, credentials or setup tokens.
+  const detail=await response.json().catch(()=>({}));
+  const type=String(detail?.name||detail?.code||"").toLowerCase(), message=String(detail?.message||"").toLowerCase();
+  let reason="request_rejected",tip="Resend rejected the email request. Open Resend → Logs for the failed /emails request.";
+  if(/api[ _-]*key|authorization|access token|credential/.test(type+" "+message)||response.status===401){
+   reason="key";tip="Resend rejected the sending key. Check that RESEND_API_KEY contains only your active Resend key (no quotes or prefixes) and has sending access for urbancare.au.";
+  }else if(/domain|verified|sender|from address/.test(message)){
+   reason="sender";tip="Resend rejected the sender. Confirm urbancare.au is verified for sending and the API key is restricted to that domain.";
+  }else if(/recipient|invalid email|to field|to address/.test(message)){
+   reason="recipient";tip="Resend rejected the recipient address. Check the user's email in People.";
+  }else if(/idempotency/.test(type+" "+message)){
+   reason="idempotency";tip="Resend rejected the request identifier. Please retry after two minutes.";
+  }else if(response.status===429||/quota|rate.limit/.test(type+" "+message)){
+   reason="rate_limit";tip="Resend is rate-limiting emails or the sending quota is reached. Check Resend usage and try again later.";
+  }
+  console.error("invitation-provider-status",response.status,reason);
+  throw Error(tip+" (HTTP "+response.status+")");
+ }
  const result=await response.json();if(!result.id)throw Error("Email provider did not confirm acceptance.");
 }
 Deno.serve(async req=>{
