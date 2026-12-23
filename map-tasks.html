@@ -636,6 +636,12 @@ async function reloadCurrentCloudProject(){
  return true;
 }
 window.UCMapWork={isDirty:projectIsDirty,reloadCurrent:reloadCurrentCloudProject};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&project&&projectIsDirty()){
+  clearTimeout(saveTimer);
+  void save().catch(error=>console.warn('Background autosave pending on device',error.message));
+ }
+});
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
 async function choose(id){
  clearTimeout(saveTimer);if(project)await save();
