@@ -70,7 +70,7 @@ async function exportBuilder(){
  const rows=rowMap().filter(x=>chosen.has(x.key));
  if(!rows.length)return alert("Select at least one task.");
  const title=clean(byId("reportCustomTitle")?.value)||"Project task report";
- await makeReport(rows,{title,scope:"selection"});
+ await makeReport(rows,{title,scope:"selection",workScope:byId("reportScope")?.value||"",result:byId("reportResult")?.value||"",followup:byId("reportFollowup")?.value||""});
 }
 async function exportSelected(){const rows=selectedRows();if(!rows.length)return alert("Select one or more tasks using the checkboxes.");await makeReport(rows,{title:"Selected task report",scope:"selection"})}
 async function exportAll(){const rows=rowMap();if(!rows.length)return alert("There are no tasks to report.");await makeReport(rows,{title:"Project task report",scope:"project"})}
@@ -124,6 +124,14 @@ async function overviewImage(plan,taskList){
  }catch(e){return base}
 }
 
+async function loadPortrait(){
+ try{
+  const res=await fetch("./lukasz-portrait.png",{cache:"force-cache"});
+  if(!res.ok)return null;const blob=await res.blob();
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)});
+  return imageJpeg(data);
+ }catch(e){return null}
+}
 async function makeReport(rows,options){
  const Pdf=getJsPdf();if(!Pdf)return alert("PDF generator did not load. Check your internet connection, refresh and try again.");
  const shot=projectSnapshot();if(!shot||!rows.length)return;
@@ -185,6 +193,9 @@ async function makeReport(rows,options){
   y=Math.max(y+17,167);line();
   section("Report overview");
   textBlock("This report documents "+selectedRows.length+" selected task"+(selectedRows.length===1?"":"s")+" from the project records, including observations, checklists, photographic evidence and marked plan locations.",10);
+  if(clean(options.workScope)){section("Scope of work");textBlock(options.workScope,9)}
+  if(clean(options.result)){section("Completion / result");textBlock(options.result,9)}
+  if(clean(options.followup)){section("Recommended follow-up");textBlock(options.followup,9)}
   ensure(20);doc.setFillColor(...lime);doc.roundedRect(L,y,60,22,2,2,"F");doc.setTextColor(...dark);doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text(String(selectedRows.length),L+7,y+11);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("TASKS",L+26,y+11);y+=32;
   section("Task register");
   for(const {plan,task} of selectedRows){ensure(9);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...dark);const desc="#"+task.number+"  "+(task.title||"New observation");const wrap=lines(desc,C-39,8.5);doc.text(wrap[0].slice(0,95),L,y);doc.setFont("helvetica","normal");doc.setTextColor(...muted);doc.text(statusName(task.status),W-R,y,{align:"right"});y+=6}
@@ -203,13 +214,33 @@ async function makeReport(rows,options){
    const marked=await locationImage(plan,task);
    if(marked){section("Location on plan");picture(marked,104,76)}
    if((task.checklist||[]).length){section("Checklist");for(const item of task.checklist){ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...dark);textBlock((item.done?"[x] ":"[ ] ")+clean(item.text),9)}}
+
+   // Only photographs explicitly tagged by the operator appear in before/after comparisons.
+   const before=(task.activity||[]).filter(ev=>ev.type==="photo"&&ev.phase==="before"&&ev.image);
+   const after=(task.activity||[]).filter(ev=>ev.type==="photo"&&ev.phase==="after"&&ev.image);
+   if(before.length||after.length){
+    section("Before & after evidence");
+    for(let i=0;i<Math.max(before.length,after.length);i++){
+     ensure(80);const top=y;
+     const first=before[i]?await imageJpeg(before[i].image):null;
+     const second=after[i]?await imageJpeg(after[i].image):null;
+     for(const [pic,x,label] of [[first,L,"BEFORE"],[second,L+90,"AFTER"]]){
+      doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...muted);doc.text(label,x,top);
+      if(pic){
+       const w=Math.min(82,65*pic.w/pic.h),h=w*pic.h/pic.w;
+       doc.addImage(pic.data,"JPEG",x,top+5,w,h,undefined,"FAST");
+      }else{doc.setDrawColor(210);doc.rect(x,top+5,82,62);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("No photo recorded",x+5,top+35)}
+     }
+     y=top+73;
+    }
+   }
    const events=[...(task.activity||[])];
    if(task.photo)events.push({id:"legacy",type:"photo",image:task.photo,text:"Original task photo",created:task.created||0});
    events.sort((a,b)=>(a.created||0)-(b.created||0));
    if(events.length){
     section("Task activity");
     for(const ev of events){
-     const type=ev.type==="note"?"COMMENT":ev.type==="photo"?"PHOTO":ev.type==="video"?"VIDEO":ev.type==="file"?"ATTACHMENT":ev.type==="link"?"LINK":"ACTIVITY";
+     const type=ev.type==="note"?"COMMENT":ev.type==="photo"?(ev.phase==="before"?"BEFORE PHOTO":ev.phase==="after"?"AFTER PHOTO":"PHOTO"):ev.type==="video"?"VIDEO":ev.type==="file"?"ATTACHMENT":ev.type==="link"?"LINK":"ACTIVITY";
      ensure(12);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...dark);doc.text(type,L,y);
      doc.setFont("helvetica","normal");doc.setTextColor(...muted);doc.setFontSize(7.5);doc.text(safe(dateTime(ev.created)),W-R,y,{align:"right"});y+=5.5;
      if(ev.text)textBlock(ev.text,9);
@@ -239,6 +270,24 @@ async function makeReport(rows,options){
     line();
    }
   }
+
+  // Standard URBANCARE client-report final page and sign-off.
+  newPage();
+  doc.setDrawColor(...dark);doc.setLineWidth(2);doc.line(L,26,W-R,26);doc.setLineWidth(0.2);
+  doc.setFont("helvetica","bold");doc.setFontSize(24);doc.setTextColor(...dark);doc.text("URBANCARE",L,39);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...muted);doc.text("EXTERIOR PROPERTY CARE",W-R,39,{align:"right"});
+  y=81;doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...dark);
+  doc.text("Thank you for choosing URBANCARE.",L,y);y+=14;
+  textBlock("We appreciate the opportunity to assist with the maintenance and presentation of your property.",11,0,dark,6);
+  y+=6;textBlock("For ongoing exterior cleaning, inspection or maintenance services, please contact URBANCARE.",10,0,dark,5.5);
+  y=226;doc.setDrawColor(170);doc.line(L,y,W-R,y);y+=12;
+  const portrait=await loadPortrait();
+  if(portrait){try{doc.addImage(portrait.data,"JPEG",L,y,24,27,undefined,"FAST")}catch(e){}}
+  const sx=L+(portrait?32:0);doc.setTextColor(...dark);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Thank you,",sx,y+5);
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Lukasz Gawrych",sx,y+12);
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text("Owner & Operator  |  URBANCARE Exterior Property Care",sx,y+18);doc.text("urbancare.au   |   service@urbancare.au",sx,y+24);
+  y=271;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(...muted);
+  doc.text(lines("This report records the observations and work described by URBANCARE. Photographs illustrate selected areas only and do not certify all site conditions. This document is not an engineering, compliance or safety certification.",C,7),L,y);
   footer();
   const filename="URBANCARE_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
   doc.save(filename);
@@ -266,7 +315,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const checked=new Set([...document.querySelectorAll(".report-builder-select:checked")].map(x=>x.value));
   const rows=rowMap().filter(x=>checked.has(x.key));
   if(!rows.length)return alert("Choose at least one task.");
-  await makeReport(rows,{title:clean(byId("reportCustomTitle")?.value)||"Project task report",scope:"selection"});
+  await makeReport(rows,{title:clean(byId("reportCustomTitle")?.value)||"Project task report",scope:"selection",workScope:byId("reportScope")?.value||"",result:byId("reportResult")?.value||"",followup:byId("reportFollowup")?.value||""});
  });
 });
 window.URBANCARE_REPORTS={showBuilder,exportAll,exportSelected,exportSingle,refreshSelectionCount,makeReport};
