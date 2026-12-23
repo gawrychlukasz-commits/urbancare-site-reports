@@ -419,6 +419,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <div class="toolbar no-print" id="tools" aria-label="Plan markup tools">
 <button class="btn active" data-tool="pin" title="Place task pin" aria-label="Place task pin"><span aria-hidden="true">⌖</span></button>
 <button class="btn outline" data-tool="select" title="Select task" aria-label="Select task"><span aria-hidden="true">↖</span></button>
+<button class="btn outline" data-tool="move" title="Move existing task pin" aria-label="Move existing task pin"><span aria-hidden="true">⤧</span></button>
 <button class="btn outline" data-tool="pen" title="Freehand draw" aria-label="Freehand draw"><span aria-hidden="true">✎</span></button>
 <button class="btn outline" data-tool="arrow" title="Draw arrow" aria-label="Draw arrow"><span aria-hidden="true">↗</span></button>
 <button class="btn outline" data-tool="rect" title="Draw rectangle" aria-label="Draw rectangle"><span aria-hidden="true">▢</span></button>
@@ -478,7 +479,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
    </div>
    <div class="task-modal-attributes"><h3>Task attributes</h3>
      <div id="modalEditorSlot"></div>
-     <div class="task-plan-preview"><h3>Location on plan</h3><div class="task-mini-plan"><img id="modalPlanImage" alt="Plan location"><span id="modalPlanDot">●</span></div><p id="modalPlanName" class="muted"></p></div>
+     <div class="task-plan-preview"><h3>Location on plan</h3><div class="task-mini-plan"><img id="modalPlanImage" alt="Plan location"><span id="modalPlanDot">●</span></div><p id="modalPlanName" class="muted"></p><button type="button" id="moveSelectedTaskPin" class="btn outline">⤧ Move this pin</button></div>
 <div class="task-export-actions"><h3>Share this task</h3><p>Prepare a client-ready report containing this task's observations, images, comments and plan location.</p><button id="exportSingleTaskPdf" type="button" class="btn">↓ Download task PDF</button></div>
    </div>
   </div>
@@ -842,7 +843,63 @@ function render(){
  $('zoomLabel').textContent=Math.round(zoom*100)+'%';$('stage').style.width=(zoom*100)+'%';
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
 }
-function renderPins(){const layer=$('markerLayer');layer.replaceChildren();for(const task of project.tasks){const b=document.createElement('button');b.type='button';b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';b.title=task.number+' · '+task.title;b.setAttribute('aria-label','Open task '+task.number+' '+task.title);const span=document.createElement('span');span.textContent=task.number;b.append(span);b.onclick=e=>{e.stopPropagation();selected=task.id;renderPins();renderTasks();openTaskModal()};layer.append(b)}}
+let movingPin=null;
+function relocateTaskPin(task,point){
+ if(!project||!task)return;
+ task.x=Math.max(0,Math.min(1,point.x));
+ task.y=Math.max(0,Math.min(1,point.y));
+ selected=task.id;
+ syncOpenedPlan();
+ renderPins();renderTasks();
+ scheduleSave();
+ $('toolHint').textContent='Moved task #'+task.number+'. Pin location saved automatically. Drag another pin, or select a pin and tap its new position.';
+}
+function renderPins(){
+ const layer=$('markerLayer');layer.replaceChildren();
+ for(const task of project.tasks){
+  const b=document.createElement('button');b.type='button';
+  b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');
+  b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';
+  b.title=tool==='move'?'Move task #'+task.number+' — drag, or select then tap destination':task.number+' · '+task.title;
+  b.setAttribute('aria-label',(tool==='move'?'Move':'Open')+' task '+task.number+' '+task.title);
+  b.style.touchAction=tool==='move'?'none':'';
+  const span=document.createElement('span');span.textContent=task.number;b.append(span);
+  b.onpointerdown=event=>{
+   if(tool!=='move'||event.button!==0)return;
+   event.preventDefault();event.stopPropagation();
+   selected=task.id;
+   movingPin={id:task.id,pointerId:event.pointerId,original:{x:task.x,y:task.y},startX:event.clientX,startY:event.clientY,dragged:false};
+   b.setPointerCapture(event.pointerId);
+   $('toolHint').textContent='Move task #'+task.number+': drag it to the correct location, or tap a new position on the image.';
+  };
+  b.onpointermove=event=>{
+   if(!movingPin||movingPin.id!==task.id||movingPin.pointerId!==event.pointerId)return;
+   if(Math.hypot(event.clientX-movingPin.startX,event.clientY-movingPin.startY)>5)movingPin.dragged=true;
+   if(!movingPin.dragged)return;
+   const p=localPoint(event);
+   b.style.left=(p.x*100)+'%';b.style.top=(p.y*100)+'%';
+  };
+  b.onpointerup=event=>{
+   if(!movingPin||movingPin.id!==task.id||movingPin.pointerId!==event.pointerId)return;
+   const drag=movingPin.dragged;
+   movingPin=null;
+   if(b.hasPointerCapture(event.pointerId))b.releasePointerCapture(event.pointerId);
+   event.preventDefault();event.stopPropagation();
+   if(drag)relocateTaskPin(task,localPoint(event));
+   else{selected=task.id;renderPins();renderTasks();$('toolHint').textContent='Task #'+task.number+' selected. Tap the new location on the plan, or drag its pin.'}
+  };
+  b.onpointercancel=event=>{
+   if(movingPin&&movingPin.id===task.id){movingPin=null;renderPins()}
+  };
+  b.onclick=event=>{
+   event.stopPropagation();
+   if(tool==='move')return;
+   selected=task.id;renderPins();renderTasks();openTaskModal();
+  };
+  layer.append(b);
+ }
+}
+
 function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=t.status.replace('progress','In progress')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
 function renderDetail(){const t=project.tasks.find(t=>t.id===selected);$('taskDetail').classList.toggle('open',!!t);$('noTask').style.display=t?'none':'block';if(!t)return;
  $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
@@ -865,6 +922,14 @@ function openTaskModal(){
  $('taskModal').classList.remove('hidden');document.body.classList.add('task-modal-open');
  $('closeTaskModal').focus();
 }
+$('moveSelectedTaskPin').onclick=()=>{
+ const task=selectedTask();if(!task)return;
+ closeTaskModal();
+ document.body.classList.remove('plan-mobile-task-list');
+ setTool('move');
+ $('toolHint').textContent='Moving task #'+task.number+': drag the pin, or tap its new position on the picture.';
+ $('stageOuter').scrollIntoView({block:'center',behavior:'smooth'});
+};
 $('closeTaskModal').onclick=closeTaskModal;
 $('taskModal').addEventListener('click',e=>{if(e.target===$('taskModal'))closeTaskModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&taskModalOpen)closeTaskModal()});
@@ -1006,7 +1071,7 @@ $('taskFilter').onchange=renderTasks;
 function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
 function addTask(point){let number=Math.max(0,...project.tasks.map(t=>t.number))+1;const task={id:uuid(),number,x:point.x,y:point.y,title:'New observation',status:'open',priority:'normal',category:'',notes:'',photo:''};project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();$('taskTitle').focus()}
 function setTool(name){tool=name;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
- $('stage').classList.toggle('prompt-cursor',name==='pin');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Click anywhere on the photo to create a task pin.',select:'Click a task pin to see its details.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||''}
+ $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||'';renderPins()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 const stage=$('stage');stage.style.touchAction='pan-x pan-y';
 let pendingTouchPin=null;
@@ -1014,12 +1079,13 @@ function syncDrawingTouchAction(){const canvas=$('stage');if(canvas)canvas.style
 stage.addEventListener('pointerdown',event=>{
  if(!project?.image||event.target.closest('button'))return;
  const p=localPoint(event);
- if(tool==='pin'){
+ if(tool==='pin'||tool==='move'){
   if(event.pointerType==='touch'){
    if(pendingTouchPin)pendingTouchPin=null;
    else pendingTouchPin={id:event.pointerId,x:event.clientX,y:event.clientY,point:p};
    return;
   }
+  if(tool==='move'){const task=selectedTask();if(task)relocateTaskPin(task,p);else $('toolHint').textContent='Select a pin first, then tap its new location.';return}
   addTask(p);return;
  }
  if(!['pen','arrow','rect','circle'].includes(tool))return;
@@ -1033,7 +1099,7 @@ stage.addEventListener('pointermove',event=>{
 stage.addEventListener('pointerup',event=>{
  if(pendingTouchPin&&event.pointerId===pendingTouchPin.id){
   const tap=pendingTouchPin;pendingTouchPin=null;
-  if(tool==='pin'&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<12)addTask(localPoint(event));
+  if(Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<12){if(tool==='pin')addTask(localPoint(event));else if(tool==='move'){const task=selectedTask();if(task)relocateTaskPin(task,localPoint(event));else $('toolHint').textContent='Select a pin first, then tap its new location.'}}
   return;
  }
  if(!working)return;
