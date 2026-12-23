@@ -227,6 +227,7 @@ async function putImpl(p){
   if(error)throw Error("Cloud save failed: "+error.message);
   if(data===-1||data===null)throw Error("SAVE CONFLICT: this project changed on another device. Your edits are preserved locally. Export a backup, then reload the project before continuing.");
   versions.set(p.id,Number(data));
+  if(!owners.has(p.id)&&workspaceOwner)owners.set(p.id,user.id);
   p.__cloudVersion=Number(data);
   p.__cloudPending=false;
   try{await localPut(p)}catch(error){/* Cloud save succeeded; local device storage may be full. */}
@@ -265,6 +266,7 @@ async function ensureProject(id){
  if(!current.plans.length&&(current.image||current.tasks?.length||current.marks?.length))
    current.plans.push({id:crypto.randomUUID(),name:'Original site image',image:current.image||'',tasks:current.tasks||[],marks:current.marks||[],folderId:null});
  await put(current);
+ owners.set(id,user.id);
  updateLabel('Project published to cloud ✓');
  return true;
 }
@@ -287,7 +289,7 @@ async function uploadLocal(){
    if(typeof migratePlans==="function")migratePlans(p);
    try{await put(p);done++}catch(e){failed.push((p.title||p.id)+": "+e.message)}
   }
-  await window.UCMapCloud.refreshScreen();
+  if(done)await window.UCMapCloud.refreshScreen();
   alert(done+" project(s) uploaded to cloud."+ (failed.length?"\nNot uploaded:\n"+failed.join("\n"):"")+"\nLocal backups were not deleted.");
  }finally{if(button)button.disabled=false}
 }
