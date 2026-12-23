@@ -297,7 +297,7 @@ async function makeReport(rows,options){
    try{
     const result=await window.UCCloud.archivePdf(doc.output("blob"),{
      source:"map_tasks",sourceReportId:(shot.p.id||"project")+":"+crypto.randomUUID(),
-     projectId:shot.p.id,title:options.title||"Project task report",
+     projectId:shot.p.id,projectName:p.title,title:options.title||"Project task report",
      reportNumber,
      clientName:p.client,site:p.site,service:p.service,status:"final",
      taskCount:selectedRows.length,taskNumbers:selectedRows.map(x=>x.task.number)
