@@ -102,15 +102,17 @@ function update(){
   const active=action==="projects"?!project:action==="plans"?project&&(plan&&!document.body.classList.contains("plan-mobile-task-list")||!plan&&currentSection==="plans"):action==="tasks"?project&&(plan&&document.body.classList.contains("plan-mobile-task-list")||!plan&&currentSection==="tasks"):action==="more"?moreOpen:false;
   b.classList.toggle("active",!!active);
  });
- const showFab=!(document.body.classList.contains("task-modal-open")||moreOpen);
+ const canCreate=window.UCMapCloud?.canCreate?.()!==false;
+ const limited=window.UCMapPeople?.isRestricted?.()===true;
+ const showFab=!(document.body.classList.contains("task-modal-open")||moreOpen||(!project&&!canCreate));
  fab.classList.toggle("hidden",!showFab);
  let label="",icon="＋";
  if(!project)label="New project";
  else if(plan){label=document.body.classList.contains("plan-mobile-task-list")?"View drawing":"Add pin";icon=document.body.classList.contains("plan-mobile-task-list")?"▧":"⌖"}
- else if(currentSection==="plans"){label="Add plan";icon="＋"}
+ else if(currentSection==="plans"){label=limited?"Open a plan":"Add plan";icon=limited?"▧":"＋"}
  else if(currentSection==="tasks"){label="Generate PDF";icon="↓"}
- else if(currentSection==="photos")label="Add photo";
- else if(currentSection==="files")label="Add file";
+ else if(currentSection==="photos")label=limited?"Add photos in a task":"Add photo";
+ else if(currentSection==="files")label=limited?"Add files in a task":"Add file";
  else if(currentSection==="specs")label="Add spec";
  else if(currentSection==="forms")label="New checklist";
  else{label="Add plan"}
@@ -139,7 +141,10 @@ fab.onclick=()=>{
    $("stageOuter")?.scrollIntoView({block:"center",behavior:"smooth"});
    const hint=$("toolHint");if(hint)hint.textContent="Tap the location on the image to add a numbered task.";
   }
- }else if(currentSection==="plans")$("newPlanButton")?.click();
+ }else if(currentSection==="plans"){
+  if(window.UCMapPeople?.isRestricted?.())$("planCards")?.scrollIntoView({behavior:"smooth",block:"start"});
+  else $("newPlanButton")?.click();
+ }
  else if(currentSection==="tasks")$("openProjectReportBuilder")?.click();
  else if(currentSection==="photos")$("projectPhotoUpload")?.click();
  else if(currentSection==="files")$("projectFileUpload")?.click();
