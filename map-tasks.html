@@ -586,7 +586,7 @@ let lastStoredId='',lastStoredSignature='',saveChain=Promise.resolve(),savingCou
 function projectSignature(p){
  if(!p)return '';
  const v=JSON.parse(JSON.stringify(p));
- for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty'])delete v[key];
+ for(const key of ['updated','__cloudVersion','__cloudPending','__cloudOnly','__localOnly','__cloudDirty','image','tasks','marks'])delete v[key];
  return JSON.stringify(v);
 }
 function projectIsDirty(){return !!project&&(lastStoredId!==project.id||projectSignature(project)!==lastStoredSignature)}
