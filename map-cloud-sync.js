@@ -7,7 +7,7 @@
 const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
-let client=null,user=null,active=false,loading=false,workspaceOwner=false;
+let client=null,user=null,active=false,loading=false,workspaceOwner=false,localAuthorized=false;
 const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
 const $=id=>document.getElementById(id);
 const updateLabel=(message,level)=>{
@@ -19,8 +19,9 @@ const updateLabel=(message,level)=>{
  $("mapCloudUploadLocal")?.classList.toggle("hidden",!active||!workspaceOwner);
  if($("homeNewProject"))$("homeNewProject").disabled=active&&!workspaceOwner;
  $("mapCloudSyncNow")?.classList.toggle("hidden",!active);
- $("mapCloudLocalMode")?.classList.toggle("hidden",!active);
+ $("mapCloudLocalMode")?.classList.toggle("hidden",!active||!workspaceOwner);
  $("mapCloudReturn")?.classList.toggle("hidden",active||!user);
+ $("mapCloudSignOut")?.classList.toggle("hidden",!active);
 };
 async function ready(){
  if(!window.supabase?.createClient){updateLabel("Cloud connection library unavailable; local data retained.");return false}
@@ -33,7 +34,9 @@ async function initialize(){
  if(loading)return false;loading=true;
  try{
   if(!await ready()){active=false;updateLabel("Local projects only. Connect cloud to work across phone and computer.");return false}
-  active=true;updateLabel("Cloud connected. Projects and attachments sync with Supabase.");
+  active=true;localAuthorized=false;
+  localStorage.setItem("uc-map-managed-account","yes");
+  updateLabel("Cloud connected. Projects and attachments sync with Supabase.");
   return true;
  }finally{loading=false}
 }
@@ -146,7 +149,7 @@ async function refreshRoles(){
 function role(projectId){if(!active)return 'local';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
 async function allProjects(){
- if(!active)return localAll();
+ if(!active){if(localStorage.getItem("uc-map-managed-account")==="yes"&&!localAuthorized)return [];return localAll()}
  await refreshWorkspaceOwner();
  await refreshRoles();
  updateLabel('Cloud connected · project-specific access enabled');
@@ -268,12 +271,22 @@ async function checkRemote(){
  if(Number(data.version)!==Number(project.__cloudVersion))updateLabel("This project was updated on another device. Export a local backup before reopening to avoid losing unsaved edits.");
 }
 async function localMode(){
+ if(!workspaceOwner)throw Error('Only the URBANCARE owner can access device backup mode.');
  if(active&&typeof project!=="undefined"&&project){try{await save()}catch(error){/* Offline: pending local backup is retained; let user switch to it. */}}
- active=false;
+ active=false;localAuthorized=true;
  project=null;
  await reloadProjects();
  showHome();
  updateLabel("LOCAL BACKUP MODE. Changes here do not appear on other devices.");
+}
+async function signOut(){
+ if(!client)return;
+ await client.auth.signOut();
+ active=false;workspaceOwner=false;localAuthorized=false;user=null;
+ roles.clear();owners.clear();versions.clear();
+ project=null;
+ await reloadProjects();showHome();
+ updateLabel("Signed out. Sign in again to access cloud projects.");
 }
 async function cloudMode(){
  if(!active&&typeof project!=="undefined"&&project&&!document.getElementById("projectWorkspace").classList.contains("hidden"))await save();
@@ -289,6 +302,7 @@ function setup(){
  });
  $("mapCloudUploadLocal")?.addEventListener("click",()=>uploadLocal().catch(e=>alert("Upload failed: "+e.message)));
  $("mapCloudLocalMode")?.addEventListener("click",()=>localMode().catch(e=>alert(e.message)));
+ $("mapCloudSignOut")?.addEventListener("click",()=>{if(confirm("Sign out of URBANCARE Map & Tasks on this device?"))signOut().catch(e=>alert(e.message))});
  $("mapCloudSyncNow")?.addEventListener("click",()=>syncNow().catch(e=>alert("Cloud sync failed: "+e.message)));
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkRemote().catch(()=>{});if(active&&document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
  window.addEventListener("online",()=>{if(active){checkRemote().catch(()=>{});if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{})}});
@@ -309,5 +323,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,changeOwnPassword,callUserAdmin};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,changeOwnPassword,signOut,callUserAdmin};
 })();
