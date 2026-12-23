@@ -295,6 +295,13 @@ function setup(){
  window.setInterval(()=>{if(active&&!document.hidden){if(document.getElementById("projectWorkspace")?.classList.contains("hidden"))refreshScreen().catch(()=>{});else checkRemote().catch(()=>{})}},45000);
  $("mapCloudReturn")?.addEventListener("click",()=>cloudMode().catch(e=>alert(e.message)));
 }
+async function changeOwnPassword(newPassword){
+ if(!active||!client)throw Error('Sign in before changing your password');
+ if(typeof newPassword!=='string'||newPassword.length<12)throw Error('Use a password at least 12 characters long');
+ const {error}=await client.auth.updateUser({password:newPassword});
+ if(error)throw Error(error.message);
+ return true;
+}
 async function callUserAdmin(payload){
  if(!active||!client)throw Error('Connect to the cloud workspace');
  const {data,error}=await client.functions.invoke('map-project-users',{body:payload});
@@ -302,5 +309,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,callUserAdmin};
+window.UCMapCloud={initialize,connect,isActive:()=>active,allProjects,open,put,remove,uploadLocal,refreshScreen,localMode,cloudMode,syncNow,setup,role,canAdmin,canCreate:()=>!active||workspaceOwner,changeOwnPassword,callUserAdmin};
 })();
