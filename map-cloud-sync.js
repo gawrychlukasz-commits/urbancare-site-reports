@@ -160,7 +160,7 @@ async function allProjects(){
    try{
     const existing=new Set((data||[]).map(row=>row.id));
     const local=await localAll().catch(()=>[]);
-    const candidates=local.filter(p=>p?.id&&!existing.has(p.id)&&
+    const candidates=local.filter(p=>p?.id&&!existing.has(p.id)&&!Number.isInteger(p.__cloudVersion)&&
       (p.plans?.length||p.image||p.tasks?.length||p.client?.trim()||p.site?.trim()||(p.title?.trim()&&p.title!=='Untitled project'))
       &&!p.__localOnly);
     let imported=0,errors=[];
