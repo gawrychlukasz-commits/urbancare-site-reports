@@ -141,6 +141,7 @@ async function makeReport(rows,options){
   // Capture a stable snapshot of the chosen tasks before any async image work.
   const selectedRows=rows.map(({plan,task})=>({plan:{name:plan.name,image:plan.image},task:JSON.parse(JSON.stringify(task))}));
   const p={title:shot.p.title,client:shot.p.client,site:shot.p.site,service:shot.p.service,projectCode:shot.p.projectCode,projectNotes:shot.p.projectNotes};
+  const reportNumber="UC-MAP-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-6)+Math.random().toString(36).slice(2,4).toUpperCase();
   const doc=new Pdf({orientation:"portrait",unit:"mm",format:"a4",compress:true});
   const W=210,H=297,L=18,R=18,C=W-L-R;let y=0,page=0;
   const dark=[21,21,21],muted=[105,105,105],lime=[216,255,0];
@@ -184,6 +185,7 @@ async function makeReport(rows,options){
   newPage();
   doc.setFont("helvetica","bold");doc.setFontSize(29);doc.setTextColor(...dark);doc.text("URBANCARE",L,34);
   doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...muted);doc.text("EXTERIOR PROPERTY CARE",L,41);
+  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...dark);doc.text(reportNumber,W-R,34,{align:"right"});
   doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...dark);
   const ttl=lines(options.title||"Task report",C,18);doc.text(ttl,L,62);y=62+ttl.length*9+10;
   doc.setFillColor(245,246,243);doc.roundedRect(L,y,C,59,3,3,"F");y+=9;
@@ -289,14 +291,14 @@ async function makeReport(rows,options){
   y=271;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(...muted);
   doc.text(lines("This report records the observations and work described by URBANCARE. Photographs illustrate selected areas only and do not certify all site conditions. This document is not an engineering, compliance or safety certification.",C,7),L,y);
   footer();
-  const filename="URBANCARE_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
+  const filename="URBANCARE_"+reportNumber+"_"+pdfName(p.title)+"_"+(options.scope==="task"?"Task_"+selectedRows[0].task.number:options.scope==="project"?"All_Tasks":"Selected_Tasks")+".pdf";
   doc.save(filename);
   if(window.UCCloud?.isConnected()){
    try{
     const result=await window.UCCloud.archivePdf(doc.output("blob"),{
      source:"map_tasks",sourceReportId:(shot.p.id||"project")+":"+crypto.randomUUID(),
      projectId:shot.p.id,title:options.title||"Project task report",
-     reportNumber:"UC-MAP-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-6),
+     reportNumber,
      clientName:p.client,site:p.site,service:p.service,status:"final",
      taskCount:selectedRows.length,taskNumbers:selectedRows.map(x=>x.task.number)
     });
