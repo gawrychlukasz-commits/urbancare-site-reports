@@ -227,3 +227,24 @@
  body.uc-client #plansLibrary .plan-cards:not(.list-mode) .folder-card .plan-thumbnail{height:74px}
  body.uc-client #plansLibrary .plan-card-info{font-size:13px}
 }
+
+/* Client tool guidance: a temporary, anchored speech bubble, never a permanent row. */
+.client-tool-bubble{display:none}
+@media screen and (max-width:760px){
+ body.uc-client #planEditor .drawing-panel.client-tool-help-ready #toolHint{
+  position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;
+ }
+ body.uc-client #planEditor .client-tool-bubble:not([hidden]){
+  display:block;position:absolute;z-index:12;box-sizing:border-box;
+  max-width:calc(100% - 12px);padding:12px 14px;border:1px solid #242424;border-radius:12px;
+  border-top:3px solid #d8ff00;background:#fff;color:#141414;font-size:14px;font-weight:550;
+  line-height:1.4;text-align:left;box-shadow:0 5px 20px #0003;transform:translateY(-100%);
+  pointer-events:none;overflow-wrap:anywhere;
+ }
+ body.uc-client #planEditor .client-tool-bubble:not([hidden])::after{
+  content:"";position:absolute;left:var(--uc-help-arrow,50%);bottom:-7px;width:12px;height:12px;
+  background:#fff;border-right:1px solid #242424;border-bottom:1px solid #242424;
+  transform:translateX(-50%) rotate(45deg);
+ }
+}

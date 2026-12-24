@@ -171,8 +171,77 @@ tabs.addEventListener("click",event=>{
  if(action==="photo")$("activityPhotoInput")?.click();else tab(action);
 });
 function updateSoon(){setTimeout(update,60);setTimeout(update,300)}
+// Use the existing toolHint as the single live source for client instructions.
+// Place a pass-through bubble outside the scrolling tool rail so its tail can point
+// at the active button even on narrow phones.
+function setupClientToolHelp(){
+ const rail=$("tools"),hint=$("toolHint"),editor=$("planEditor"),stage=$("stageOuter");
+ const panel=rail?.closest(".drawing-panel");
+ if(!rail||!hint||!editor||!stage||!panel)return;
+ const bubble=element("div","client-tool-bubble");
+ bubble.hidden=true;bubble.setAttribute("aria-hidden","true");panel.append(bubble);
+ panel.classList.add("client-tool-help-ready");
+ hint.setAttribute("role","status");hint.setAttribute("aria-live","polite");hint.setAttribute("aria-atomic","true");
+ let timer=0,frame=0,anchor=null;
+ function eligible(){
+  return mobile()&&document.body.classList.contains("uc-client")&&inPlan()&&
+   !document.body.classList.contains("plan-mobile-task-list")&&
+   !document.body.classList.contains("task-modal-open")&&
+   !document.body.classList.contains("mobile-menu-open")&&
+   $("clientRequestDialog")?.classList.contains("hidden")!==false&&
+   rail.getClientRects().length>0;
+ }
+ function hide(){
+  clearTimeout(timer);timer=0;
+  if(frame)cancelAnimationFrame(frame);frame=0;anchor=null;bubble.hidden=true;
+ }
+ function position(){
+  frame=0;if(bubble.hidden)return;
+  if(!eligible()||!anchor?.getClientRects().length){hide();return}
+  const p=panel.getBoundingClientRect(),r=rail.getBoundingClientRect(),a=anchor.getBoundingClientRect();
+  if(a.right<=r.left||a.left>=r.right){hide();return}
+  const width=Math.min(290,p.width-12);
+  if(width<100){hide();return}
+  const center=(Math.max(a.left,r.left)+Math.min(a.right,r.right))/2-p.left;
+  const left=Math.max(6,Math.min(p.width-width-6,center-width/2));
+  bubble.style.width=width+"px";bubble.style.left=left+"px";
+  bubble.style.top=(r.top-p.top-10)+"px";
+  bubble.style.setProperty("--uc-help-arrow",Math.max(11,Math.min(width-11,center-left))+"px");
+ }
+ function queuePosition(){
+  if(!bubble.hidden&&!frame)frame=requestAnimationFrame(position);
+ }
+ function show(){
+  const text=hint.textContent.trim();
+  const selected=rail.querySelector("button[data-tool].active");
+  if(!eligible()||!text||!selected){hide();return}
+  anchor=selected;bubble.textContent=text;bubble.hidden=false;
+  clearTimeout(timer);timer=setTimeout(hide,9000);
+  // Position immediately (before paint); keep aligned if the viewport or rail changes.
+  if(frame)cancelAnimationFrame(frame);frame=0;position();
+ }
+ rail.addEventListener("click",event=>{
+  const button=event.target.closest("button");if(!button||button.disabled)return;
+  if(button.matches("[data-tool]"))show();else hide();
+ });
+ // Hide on the next interaction with the drawing; no overlay intercepts pin clicks.
+ stage.addEventListener("pointerdown",hide,{capture:true});
+ rail.addEventListener("scroll",queuePosition,{passive:true});
+ window.addEventListener("resize",queuePosition,{passive:true});
+ if(window.visualViewport)window.visualViewport.addEventListener("resize",queuePosition,{passive:true});
+ const hintObserver=new MutationObserver(show);
+ hintObserver.observe(hint,{childList:true,characterData:true,subtree:true});
+ const stateObserver=new MutationObserver(()=>{if(!eligible())hide();else queuePosition()});
+ for(const node of [document.body,editor,$("projectWorkspace"),$("taskModal"),$("clientRequestDialog")]){
+  if(node)stateObserver.observe(node,{attributes:true,attributeFilter:["class"]});
+ }
+ if(typeof ResizeObserver==="function"){
+  const resizeObserver=new ResizeObserver(queuePosition);resizeObserver.observe(panel);resizeObserver.observe(rail);
+ }
+}
 function setup(){
  document.body.append(nav,fab,sheet);
+ setupClientToolHelp();
  const modal=$("taskModal");
  const modalColumns=modal?.querySelector(".task-modal-columns");
  if(modalColumns)modalColumns.before(tabs);
