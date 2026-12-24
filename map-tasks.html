@@ -415,14 +415,14 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 
 /* Owner-managed project covers and workspace header banner. Images never change layout dimensions. */
 /* The actual photo is restricted to a narrow central panel, not scaled across the entire header. */
-.top.has-brand-image{background-color:#000;background-image:none;color:#fff;isolation:isolate}
+.top.has-brand-image,.top.client-project-header{background-color:#000;background-image:none;color:#fff;isolation:isolate}
 .top.has-brand-image::before{content:"";position:absolute;inset-block:0;left:50%;width:min(35%,440px);transform:translateX(-50%);z-index:0;pointer-events:none;background-image:linear-gradient(90deg,#000 0%,transparent 23%,transparent 77%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;background-repeat:no-repeat}
 .top.has-brand-image>.brand,.top.has-brand-image>.actions{position:relative;z-index:1}
 @media(max-width:760px){.top.has-brand-image::before{width:min(34%,180px);left:57%}}
 @media print{.top.has-brand-image::before{display:none}}
-.top.has-brand-image .brand,.top.has-brand-image .brand small,.top.has-brand-image .map-account-email,.top.has-brand-image .back,.top.has-brand-image .map-save-status{color:#fff}
-.top.has-brand-image .map-save-status[data-state="saved"]{color:#dcffbf}
-.top.has-brand-image .map-save-status[data-state="error"]{color:#ffb7ae}
+.top:is(.has-brand-image,.client-project-header) .brand,.top:is(.has-brand-image,.client-project-header) .brand small,.top:is(.has-brand-image,.client-project-header) .map-account-email,.top:is(.has-brand-image,.client-project-header) .back,.top:is(.has-brand-image,.client-project-header) .map-save-status{color:#fff}
+.top:is(.has-brand-image,.client-project-header) .map-save-status[data-state="saved"]{color:#dcffbf}
+.top:is(.has-brand-image,.client-project-header) .map-save-status[data-state="error"]{color:#ffb7ae}
 .project-card.has-brand-image{background-color:#2a2a2a;background-image:linear-gradient(125deg,#111c,#1116 56%,#111c),var(--uc-brand-image);background-position:center;background-size:cover;color:#fff;border-color:#444}
 .project-card.has-brand-image .sub,.project-card.has-brand-image .taskstats{color:#f0f0f0}
 .project-card.has-brand-image .status{background:#f9fff4}
@@ -1533,7 +1533,7 @@ async function openRequestedLink(){
   if(plan){await openPlan(plan.id);selected=taskId;render();openTaskModal()}
  }catch(err){state('Could not open linked request: '+err.message,'error')}
 }
-function showHome(){document.body.classList.remove('uc-client','uc-member-restricted');$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');window.UCMapCloud?.updateReportsNavigation();renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
+function showHome(){document.body.classList.remove('uc-client','uc-member-restricted');$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');window.UCMapCloud?.updateReportsNavigation();window.UCMapBranding?.decorateHome();renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
 function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27);window.UCMapBranding?.decorateProject(project)}
 function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');window.UCMapCloud?.updateReportsNavigation();showWorkspaceHeader();window.scrollTo({top:0,behavior:'instant'})}
 function renderProjectCards(){
@@ -1585,7 +1585,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-clientnav4" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20261224-branding1" defer></script><script src="./map-branding.js?v=20261224-branding1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-clientnav4" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20261224-branding1" defer></script><script src="./map-branding.js?v=20261224-project-header1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>

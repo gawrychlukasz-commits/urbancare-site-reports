@@ -26,6 +26,8 @@ function reset(){
  epoch++;revision++;accountId=null;refreshTask=null;currentProject=null;
  metadata.clear();cache.clear();pending.clear();observer?.disconnect();
  for(const el of document.querySelectorAll("[data-brand-image-key]"))imageStyle(el,null);
+ const top=$("mapBrandHeader");if(top){top.dataset.brandImageKey="banner";top.classList.remove("client-project-header")}
+ const title=document.querySelector("#projectWorkspace>.headerline");if(title)delete title.dataset.brandImageKey;
  for(const button of document.querySelectorAll(".brand-cover-edit"))button.remove();
  $("editBrandBanner")?.classList.add("hidden");$("editProjectCover")?.classList.add("hidden");
  closeDialog(true);
@@ -58,7 +60,8 @@ async function loadImage(key){
  try{return await request}finally{if(pending.get(key)===request)pending.delete(key)}
 }
 async function applyElement(el,visible=false){
- const key=el?.dataset.brandImageKey;if(!validKey(key)||!syncAccount()){imageStyle(el,null);return}
+ if(!el||!syncAccount()){imageStyle(el,null);return}
+ const key=el.dataset.brandImageKey;if(!validKey(key)){imageStyle(el,null);return}
  const meta=metadata.get(key),hit=cache.get(key);
  if(!meta){imageStyle(el,null);return}
  if(hit?.version===meta.updated_at){imageStyle(el,hit.data);return}
@@ -66,7 +69,29 @@ async function applyElement(el,visible=false){
  const start=epoch,data=await loadImage(key);
  if(start===epoch&&el.isConnected&&el.dataset.brandImageKey===key&&data)imageStyle(el,data);
 }
+// The shared top banner belongs to the Projects list. For an assigned client
+// the active project's cover takes its place; the owner's layout is unchanged.
+function setHeaderKey(el,key){
+ if(!el)return;
+ if(el.dataset.brandImageKey!==key)imageStyle(el,null);
+ if(key)el.dataset.brandImageKey=key;else delete el.dataset.brandImageKey;
+}
+function reconcileHeaderKeys(){
+ const client=!!currentProject&&api()?.role?.(currentProject.id)==="client";
+ const top=$("mapBrandHeader"),title=document.querySelector("#projectWorkspace>.headerline");
+ top?.classList.toggle("client-project-header",client);
+ setHeaderKey(top,client?keyFor(currentProject.id):"banner");
+ setHeaderKey(title,currentProject&&!client?keyFor(currentProject.id):null);
+}
+function applyHeaders(){
+ reconcileHeaderKeys();
+ for(const el of [$("mapBrandHeader"),document.querySelector("#projectWorkspace>.headerline")]){
+  if(el?.dataset.brandImageKey)void applyElement(el);
+ }
+ updateControls();
+}
 function applyAll(){
+ reconcileHeaderKeys();
  updateControls();
  for(const el of document.querySelectorAll("[data-brand-image-key]")){
   void applyElement(el);
@@ -105,11 +130,14 @@ function decorateCard(card,p){
  }
 }
 function decorateProject(p){
- if(!p?.id)return;
+ if(!p?.id||!syncAccount())return;
  currentProject={id:p.id,title:p.title||"Project"};
- const header=document.querySelector("#projectWorkspace>.headerline");
- if(header){const key=keyFor(p.id);if(header.dataset.brandImageKey!==key)imageStyle(header,null);header.dataset.brandImageKey=key;void applyElement(header)}
- updateControls();
+ applyHeaders();
+}
+function decorateHome(){
+ if(!syncAccount())return;
+ currentProject=null;
+ applyHeaders();
 }
 function showPreview(data){
  const img=$("brandImagePreview"),empty=$("brandImageEmpty");
@@ -131,7 +159,7 @@ async function openEditor(projectId,title){
  dialog={token,projectId:projectId||null,key:keyFor(projectId),existing:null,draft:null,loading:true,saving:false};
  const panel=$("brandImageDialog");panel.dataset.kind=projectId?"cover":"banner";
  $("brandImageHeading").textContent=projectId?"Project cover photo":"Workspace header photo";
- $("brandImageDescription").textContent=projectId?"Background for "+title+". Appears on the Projects card and project title area.":"Background behind the URBANCARE logo at the top of Maps & Tasks.";
+ $("brandImageDescription").textContent=projectId?"Background for "+title+". Appears on the Projects card, in your project title area and in your client’s top header.":"Background behind the URBANCARE logo at the top of Maps & Tasks.";
  $("brandImageInput").value="";showPreview(null);status("Loading current photo…");panel.classList.remove("hidden");editingControls();
  try{
   const row=await api().getBrandImage(dialog.key);
@@ -211,6 +239,6 @@ function setup(){
  window.addEventListener("focus",()=>void refresh());
  window.setInterval(()=>{if(!document.hidden&&api()?.isActive?.())void refresh()},30000);
 }
-window.UCMapBranding={refresh,reset,decorateCard,decorateProject,beginCards:()=>observer?.disconnect()};
+window.UCMapBranding={refresh,reset,decorateCard,decorateProject,decorateHome,beginCards:()=>observer?.disconnect()};
 document.addEventListener("DOMContentLoaded",setup,{once:true});
 })();
