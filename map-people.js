@@ -13,14 +13,17 @@ function updatePermissions(){
  const current=typeof project!=="undefined"?project:null;
  if(!current)return;
  activeProject=current.id;
- const restricted=window.UCMapCloud?.isActive()&&role()==="user";
+ const client=role()==="client",restricted=window.UCMapCloud?.isActive()&&["user","client"].includes(role());
  if($("homeNewProject"))$("homeNewProject").disabled=!window.UCMapCloud?.canCreate();
  document.body.classList.toggle("uc-member-restricted",!!restricted);
+ document.body.classList.toggle("uc-client",client);
+ $("clientRequestHint")?.classList.toggle("hidden",!client);
+ const pin=document.querySelector('#tools [data-tool="pin"]');if(pin){pin.title=client?"Place maintenance request pin":"Place task pin";pin.setAttribute("aria-label",pin.title)}
  const restrictedIds=["homeNewProject","newPlanButton","newFolderButton","deleteProject","renamePlan","movePlan","removePlan","imageUpload","newPlanUpload","projectPhotoUpload","projectFileUpload","projectSpecUpload","newProjectForm","deleteTask","removeTaskPhoto","taskPhotoInput","moveSelectedTaskPin","addChecklistItem","importProject"];
  for(const id of restrictedIds){const el=$(id);if(el)el.disabled=id==="homeNewProject"||id==="importProject"?!window.UCMapCloud?.canCreate():!!restricted}
  for(const id of ["projectTitle","projectCode","client","site","service","projectStatus","projectTimezone","projectMeasurement","projectCurrency","projectWorkDays","projectNotes","taskTitle","taskStatus","priority","taskCategory","taskNotes"]){const el=$(id);if(el)el.disabled=!!restricted}
  for(const b of document.querySelectorAll('#tools [data-tool]')){
-  if(!["pin","select"].includes(b.dataset.tool))b.disabled=!!restricted;
+  b.disabled=!!restricted&&!["pin","select",...(client?["move"]:[])].includes(b.dataset.tool);
  }
  const settings=$("projectSettingsView");
  if(settings){
@@ -33,9 +36,11 @@ function updatePermissions(){
   for(const input of modal.querySelectorAll(".task-modal-attributes input,.task-modal-attributes textarea,.task-modal-attributes select,.task-modal-attributes button"))input.disabled=!!restricted;
   for(const input of modal.querySelectorAll(".check-item input,.check-item button,.activity-photo-stage select,.entry-remove"))input.disabled=!!restricted;
  }
+ const move=$("moveSelectedTaskPin");if(move){const allowed=!restricted||(client&&typeof canMoveTask==="function"&&canMoveTask(typeof selectedTask==="function"?selectedTask():null));move.disabled=!allowed;move.classList.toggle("hidden",!allowed)}
+ for(const id of ["undoDrawing","clearDrawing"])if($(id))$(id).disabled=!!restricted;
  $("peopleAddBtn")?.classList.toggle("hidden",!canManage());
  const label=$("peopleRoleNotice");
- if(label)label.textContent=restricted?"User access — add new tasks, photos, comments and reports. Existing records are read-only.":"Admin access — manage this project's work and assigned people.";
+ if(label)label.textContent=client?"Client access — submit maintenance requests, move your own new pins before review, add photos and comments, and download published reports. Existing work is read-only.":restricted?"User access — add new tasks, photos, comments and reports. Existing records are read-only.":"Admin access — manage this project's work and assigned people.";
 }
 async function request(action,params={}){
  if(!activeProject)throw Error("Open a project first");
@@ -96,7 +101,7 @@ async function loadPeople(){
   viewerRole=result.viewerRole||"none";
   const adminOption=$("peopleNewRole")?.querySelector('option[value="admin"]');
   if(adminOption)adminOption.disabled=!result.canGrantAdmin;
-  if(!result.canGrantAdmin)$("peopleNewRole").value="user";
+  if(!result.canGrantAdmin&&$("peopleNewRole").value==="admin")$("peopleNewRole").value="user";
   $("peopleAddBtn")?.classList.toggle("hidden",!result.canManage);
   const root=$("peopleMembers");root.replaceChildren();
   const members=[{...result.owner,full_name:result.owner.full_name||"Project owner"},...(result.members||[])];
@@ -106,17 +111,17 @@ async function loadPeople(){
    identity.append(node("strong",m.full_name||m.email||"User"),node("small",m.email||""));
    if(m.phone)identity.append(node("small",m.phone));
    const roleHolder=node("div",undefined,"people-member-role");
-   const roleBadge=node("span",m.role==="owner"?"Owner":m.role==="admin"?"Admin":"User","people-role-badge");
+   const roleBadge=node("span",m.role==="owner"?"Owner":m.role==="admin"?"Admin":m.role==="client"?"Client":"User","people-role-badge");
    roleHolder.append(roleBadge);
    const actions=node("div",undefined,"people-member-actions");
    if(m.role!=="owner"&&result.canManage){
-    if(result.canGrantAdmin||m.role==="user"){
+    if(result.canGrantAdmin||["user","client"].includes(m.role)){
      const inviteButton=btn("Send invitation",()=>sendInvitation({projectId:current.id,userId:m.user_id},inviteButton,null),"btn outline people-mini");
      actions.append(inviteButton);
     }
     if(result.canGrantAdmin){
      const select=document.createElement("select");select.setAttribute("aria-label","Project role for "+(m.full_name||m.email));
-     for(const [value,label] of [["user","User"],["admin","Admin"]])select.add(new Option(label,value));
+     for(const [value,label] of [["user","User"],["client","Client"],["admin","Admin"]])select.add(new Option(label,value));
      select.value=m.role;select.onchange=async()=>{
       if(!confirm("Change "+m.email+" to "+select.value+" for this project?")){select.value=m.role;return}
       try{await request("role",{userId:m.user_id,role:select.value});await loadPeople()}catch(e){alert(e.message);select.value=m.role}
@@ -129,7 +134,7 @@ async function loadPeople(){
       try{const x=await request("reset",{userId:m.user_id});credentials(m.email,x.temporaryPassword,x.message)}catch(e){alert(e.message)}
      },"btn outline people-mini"));
     }
-    if(result.canGrantAdmin||m.role==="user"){
+    if(result.canGrantAdmin||["user","client"].includes(m.role)){
      actions.append(btn("Remove",async()=>{
       if(!confirm("Remove "+m.email+" from this project? They will lose access to this project."))return;
       try{await request("remove",{userId:m.user_id});await loadPeople()}catch(e){alert(e.message)}
@@ -202,5 +207,5 @@ function setup(){
  updatePermissions();
 }
 document.addEventListener("DOMContentLoaded",setup,{once:true});
-window.UCMapPeople={loadPeople,updatePermissions,onProjectChange,isRestricted:()=>window.UCMapCloud?.isActive()&&role()==="user"};
+window.UCMapPeople={loadPeople,updatePermissions,onProjectChange,isRestricted:()=>window.UCMapCloud?.isActive()&&["user","client"].includes(role()),isClient:()=>role()==="client"};
 })();

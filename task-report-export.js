@@ -6,7 +6,7 @@
 const byId=id=>document.getElementById(id);
 const clean=s=>String(s??"").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const dateTime=ms=>{try{return ms?new Date(ms).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short",timeZone:"Australia/Sydney"}):"Not recorded"}catch(e){return "Not recorded"}};
-const statusName=s=>({open:"Open",inprogress:"In progress",progress:"In progress",done:"Completed",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
+const statusName=s=>({new_request:"New request",review:"Under review",quote:"Quote issued",scheduled:"Scheduled",open:"Open",inprogress:"In progress",progress:"In progress",done:"Completed",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
 const pdfName=s=>clean(s||"Project").replace(/[^a-z0-9_-]+/gi,"_").slice(0,65);
 const getJsPdf=()=>window.jspdf&&window.jspdf.jsPDF;
 function projectSnapshot(){
@@ -49,6 +49,7 @@ function selectedRows(){
  return rowMap().filter(row=>keys.has(row.key));
 }
 function showBuilder(){
+ if(window.UCMapPeople?.isClient?.())return alert("Download URBANCARE published reports from the Tasks page.");
  const shot=projectSnapshot();if(!shot)return alert("Open a project first.");
  const body=byId("reportBuilderList");
  if(!body)return;
@@ -134,6 +135,7 @@ async function loadAsset(path){
 }
 const loadPortrait=()=>loadAsset("./lukasz-portrait.png");
 async function makeReport(rows,options){
+ if(window.UCMapPeople?.isClient?.())return alert("Download URBANCARE published reports from the Tasks page.");
  const Pdf=getJsPdf();if(!Pdf)return alert("PDF generator did not load. Check your internet connection, refresh and try again.");
  const shot=projectSnapshot();if(!shot||!rows.length)return;
  const button=byId(options.scope==="task"?"exportSingleTaskPdf":options.scope==="project"?"exportAllTasksPdf":"exportSelectedTasksPdf");

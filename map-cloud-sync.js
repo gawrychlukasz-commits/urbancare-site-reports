@@ -8,7 +8,7 @@ const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
 let client=null,user=null,active=false,loading=false,workspaceOwner=false,importingLocal=false,recoveryScanned=false,checking=false,refreshing=false,needsRetry=false;const conflicts=new Set(),contentKnown=new Map();
-const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map();
+const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map(),notifyLast=new Map(),notifying=new Set();
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").trim();
 const hasContent=p=>!!(p&&((clean(p.title)&&clean(p.title).toLowerCase()!=="untitled project")||[p.client,p.site,p.projectCode,p.projectNotes,p.image].some(v=>clean(v))||["plans","tasks","marks","folders","assets","forms"].some(k=>Array.isArray(p[k])&&p[k].length)));
@@ -44,7 +44,8 @@ async function initialize(){
   updateLabel("Loading projects…");showGate("Loading projects…","Opening your projects.");
   if(!await ready()){active=false;workspaceOwner=false;user=null;updateLabel("");showGate("Sign in","Use your URBANCARE account on your phone or computer.",true);needsRetry=false;return false}
   active=true;needsRetry=false;
-  await reloadProjects();unlock();updateLabel("Up to date","saved");queueMicrotask(()=>void recoverDeviceProjects());return true;
+  await reloadProjects();unlock();updateLabel("Up to date","saved");queueMicrotask(()=>void recoverDeviceProjects());
+  if(typeof openRequestedLink==="function")queueMicrotask(()=>void openRequestedLink());return true;
  }catch(error){active=false;needsRetry=true;updateLabel(error.message,"error");showGate("Unable to load projects",error.message+" — the website will retry automatically.");return false}
  finally{loading=false}
 }
@@ -167,6 +168,7 @@ async function refreshRoles(){
 }
 function role(projectId){if(!active)return 'none';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
+function identity(){return user?{id:user.id,email:String(user.email||"").toLowerCase()}:null}
 async function listRows(){
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at,created_at,favorite:doc->>favorite").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to load projects: "+error.message);
@@ -232,7 +234,7 @@ async function recoverDeviceProjects(){
 }
 function recoveryReady(){if(active){void recoveryButton();void recoverDeviceProjects()}}
 async function open(id){
- requireSession();let row=await rowFor(id);
+ requireSession();await refreshRoles();let row=await rowFor(id);
  const backup=await Promise.race([localGet(id).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),1500))]);
  const restored=await recoverOne(backup,row);if(restored)row=await rowFor(id);
  const document=normalize(await hydrate(row.doc,id));
@@ -240,7 +242,7 @@ async function open(id){
  // Don't replace the only intact copy with an empty online document.
  if(allowedBackup(backup)&&hasContent(backup)&&!restored&&(!hasContent(document)||Number(backup.updated)>Number(document.updated||0)+1000&&Number(backup.__cloudVersion)!==Number(row.version)))await preserveRecovery(backup,"Intact device copy retained").catch(e=>console.warn(e.message));
  document.__cloudVersion=row.version;document.__cloudPending=false;versions.set(id,row.version);contentKnown.set(id,hasContent(document));conflicts.delete(id);
- $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});return document;
+ $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});void notifyRequests(id);return document;
 }
 async function putImpl(p){
  requireSession();
@@ -253,10 +255,11 @@ async function putImpl(p){
  try{
   const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:0;
   const doc=await remoteDocument(p);
-  const restricted=role(p.id)==='user';
+  const access=role(p.id),restricted=access==='user'||access==='client';
   if(role(p.id)==='none'&&owners.has(p.id))throw Error('Your access to this project has been removed.');
-  const {data,error}=restricted
-   ?await client.rpc('member_save_map_project',{p_id:p.id,p_expected_version:original,p_doc:doc})
+  const {data,error}=access==='client'
+   ?await saveClientDocument(p.id,original,doc)
+   :restricted?await client.rpc('member_save_map_project',{p_id:p.id,p_expected_version:original,p_doc:doc})
    :await client.rpc('save_map_project',{
     p_id:p.id,p_expected_version:original,p_doc:doc,
     p_title:p.title||'Untitled project',p_client:p.client||'',p_site:p.site||'',
@@ -304,11 +307,37 @@ async function refreshScreen(){
  if(!active||loading||refreshing||inProject())return;
  refreshing=true;try{await reloadProjects();if(recoveryScanned)updateLabel("Up to date","saved")}catch(e){updateLabel("Unable to refresh projects — retrying automatically","error")}finally{refreshing=false}
 }
+// Requests are queued transactionally in the database; the browser only asks the
+// authenticated notification endpoint to deliver already-saved requests.
+async function saveClientDocument(id,expectedVersion,doc){
+ const {data,error}=await client.functions.invoke("map-request-notify",{body:{action:"save",projectId:id,expectedVersion,doc}});
+ if(error){let message=error.message;try{const info=await error.context?.json?.();message=info?.error||message}catch(e){}return {data:null,error:{message}}}
+ if(!data?.ok||!Number.isInteger(data.version))return {data:null,error:{message:data?.error||"Request save was not confirmed"}};
+ return {data:data.version,error:null};
+}
+async function notifyRequests(id,afterSave=false){
+ if(!active||!["client","admin","owner"].includes(role(id))||notifying.has(id))return;
+ if(Date.now()-(notifyLast.get(id)||0)<(afterSave?1000:60000))return;
+ notifyLast.set(id,Date.now());notifying.add(id);
+ try{await client.functions.invoke("map-request-notify",{body:{projectId:id}})}
+ catch(e){console.warn("Request alert queued for retry")}
+ finally{notifying.delete(id)}
+}
+async function publishedReports(id){
+ requireSession();
+ const {data,error}=await client.from("site_reports").select("id,title,report_number,report_date,task_count,pdf_path,created_at").eq("project_id",id).eq("source","map_tasks").eq("report_status","final").not("pdf_path","is",null).order("created_at",{ascending:false}).limit(200);
+ if(error)throw Error(error.message);return data||[];
+}
+async function downloadReport(id,path,filename){
+ requireSession();if(typeof path!=="string"||path.split("/")[1]!==id)throw Error("Invalid project report");
+ const {data,error}=await client.storage.from("site-report-pdfs").download(path);if(error)throw Error(error.message);
+ const url=URL.createObjectURL(data),a=document.createElement("a");a.href=url;a.download=String(filename||"URBANCARE_Report").replace(/[^a-z0-9_-]/gi,"_").slice(0,90)+".pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 async function checkRemote(){
  if(!active||!inProject()||checking||writes.size||document.hidden)return;
  checking=true;
  try{
-  const id=project.id,work=window.UCMapWork;
+  const id=project.id,work=window.UCMapWork;void notifyRequests(id);
   if(conflicts.has(id))return;
   if(work?.isDirty?.()){if(!work?.isSaving?.())await work?.retrySave?.().catch(()=>{});return}
   const {data,error}=await client.from("map_projects").select("version").eq("id",id).maybeSingle();
@@ -325,10 +354,10 @@ async function signOut(){
  if(!client||!active)return;
  if(inProject()){try{await save()}catch(e){if(!confirm("Latest changes are not saved online. Export your project if needed. Sign out anyway?"))return}}
  await window.UCCloud.signOut();active=false;workspaceOwner=false;user=null;recoveryScanned=false;needsRetry=false;
- roles.clear();owners.clear();versions.clear();mediaCache.clear();contentKnown.clear();conflicts.clear();project=null;
+ roles.clear();owners.clear();versions.clear();mediaCache.clear();contentKnown.clear();conflicts.clear();notifyLast.clear();notifying.clear();project=null;
  $("mapRecoveryExport")?.classList.add("hidden");$("mapConflictReload")?.classList.add("hidden");
- for(const id of ["taskModal","projectReportBuilder","createProjectDialog","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog"])$(id)?.classList.add("hidden");
- document.body.classList.remove("task-modal-open","plan-open","plan-focus","plan-mobile-task-list","mobile-menu-open");
+ for(const id of ["taskModal","projectReportBuilder","createProjectDialog","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog","clientRequestDialog"])$(id)?.classList.add("hidden");
+ document.body.classList.remove("task-modal-open","plan-open","plan-focus","plan-mobile-task-list","mobile-menu-open","uc-client","uc-member-restricted");
  updateLabel("");showGate("Sign in","Use your URBANCARE account to open your projects.",true);
 }
 async function openLatest(){
@@ -367,5 +396,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
+window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,identity,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();

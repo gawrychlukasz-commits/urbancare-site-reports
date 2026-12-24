@@ -108,9 +108,9 @@ function update(){
  fab.classList.toggle("hidden",!showFab);
  let label="",icon="＋";
  if(!project)label="New project";
- else if(plan){label=document.body.classList.contains("plan-mobile-task-list")?"View drawing":"Add pin";icon=document.body.classList.contains("plan-mobile-task-list")?"▧":"⌖"}
+ else if(plan){label=document.body.classList.contains("plan-mobile-task-list")?"View drawing":window.UCMapPeople?.isClient?.()?"New request":"Add pin";icon=document.body.classList.contains("plan-mobile-task-list")?"▧":"⌖"}
  else if(currentSection==="plans"){label=limited?"Open a plan":"Add plan";icon=limited?"▧":"＋"}
- else if(currentSection==="tasks"){label="Generate PDF";icon="↓"}
+ else if(currentSection==="tasks"){label=window.UCMapPeople?.isClient?.()?"Published reports":"Generate PDF";icon="↓"}
  else if(currentSection==="photos")label=limited?"Add photos in a task":"Add photo";
  else if(currentSection==="files")label=limited?"Add files in a task":"Add file";
  else if(currentSection==="specs")label="Add spec";
@@ -139,13 +139,13 @@ fab.onclick=()=>{
   else{
    const pin=document.querySelector('#tools [data-tool="pin"]');pin?.click();
    $("stageOuter")?.scrollIntoView({block:"center",behavior:"smooth"});
-   const hint=$("toolHint");if(hint)hint.textContent="Tap the location on the image to add a numbered task.";
+   const hint=$("toolHint");if(hint)hint.textContent=window.UCMapPeople?.isClient?.()?"Tap the location to create a maintenance request.":"Tap the location on the image to add a numbered task.";
   }
  }else if(currentSection==="plans"){
   if(window.UCMapPeople?.isRestricted?.())$("planCards")?.scrollIntoView({behavior:"smooth",block:"start"});
   else $("newPlanButton")?.click();
  }
- else if(currentSection==="tasks")$("openProjectReportBuilder")?.click();
+ else if(currentSection==="tasks"){if(window.UCMapPeople?.isClient?.())$("publishedReportPanel")?.scrollIntoView({block:"start",behavior:"smooth"});else $("openProjectReportBuilder")?.click()}
  else if(currentSection==="photos")$("projectPhotoUpload")?.click();
  else if(currentSection==="files")$("projectFileUpload")?.click();
  else if(currentSection==="specs")$("projectSpecUpload")?.click();
@@ -157,7 +157,7 @@ options.addEventListener("click",event=>{
  const btn=event.target.closest("button[data-extra-action]");if(!btn||btn.disabled)return;
  const action=btn.dataset.extraAction;setMore(false);
  if(["photos","files","forms","specs","settings"].includes(action))section(action);
- else if(action==="report"){section("tasks");setTimeout(()=>$("openProjectReportBuilder")?.click(),80)}
+ else if(action==="report"){section("tasks");setTimeout(()=>{if(window.UCMapPeople?.isClient?.())$("publishedReportPanel")?.scrollIntoView({block:"start",behavior:"smooth"});else $("openProjectReportBuilder")?.click()},80)}
  else if(action==="backup")$("downloadBackup")?.click();
  else if(action==="import")$("importProject")?.click();
  else if(action==="classic")window.location.href="./";

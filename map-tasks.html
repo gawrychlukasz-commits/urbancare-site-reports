@@ -363,7 +363,18 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .people-dialog-buttons{display:flex;gap:9px;flex-wrap:wrap;margin-top:9px}
 .people-secret{padding:12px;border:1px solid #ddd;background:#f7f7f4;border-radius:6px;font-family:monospace;font-size:14px}
 .uc-member-restricted #projectSettingsView>.settings-card:not(#projectPeopleCard){display:none!important}
-.uc-member-restricted #newPlanButton,.uc-member-restricted #newFolderButton,.uc-member-restricted #deleteTask,.uc-member-restricted #removePlan,.uc-member-restricted #renamePlan,.uc-member-restricted #movePlan,.uc-member-restricted #deleteProject,.uc-member-restricted #addChecklistItem,.uc-member-restricted #moveSelectedTaskPin,.uc-member-restricted .entry-remove,.uc-member-restricted .check-item button{display:none!important}
+.uc-member-restricted #newPlanButton,.uc-member-restricted #newFolderButton,.uc-member-restricted #deleteTask,.uc-member-restricted #removePlan,.uc-member-restricted #renamePlan,.uc-member-restricted #movePlan,.uc-member-restricted #deleteProject,.uc-member-restricted #addChecklistItem,.uc-member-restricted .entry-remove,.uc-member-restricted .check-item button{display:none!important}
+.uc-client #openProjectReportBuilder,.uc-client #exportAllTasksPdf,.uc-client #exportSelectedTasksPdf,.uc-client .report-task-toolbar,.uc-client .report-task-select,.uc-client .task-export-actions,.uc-client #undoDrawing,.uc-client #clearDrawing,.uc-client #taskPhotoPhase,.uc-client #taskAddLink,.uc-client label[for="activityVideoInput"],.uc-client label[for="activityFileInput"],.uc-client label[for="imageUpload"],.uc-client label[for="projectPhotoUpload"],.uc-client label[for="projectFileUpload"],.uc-client label[for="projectSpecUpload"],.uc-client #printProject,.uc-client #downloadBackup,.uc-client .favorite{display:none!important}
+.uc-client #moveSelectedTaskPin[disabled]{display:none!important}
+.uc-client #tools [data-tool]:not([data-tool="pin"]):not([data-tool="select"]):not([data-tool="move"]){display:none!important}
+.pin.request-new{background:#ffce67;color:#171717}.pin.request-new.selected{background:#181818;color:#ffce67}
+.request-state{display:inline-block;padding:4px 8px;border-radius:5px;font-size:11px;font-weight:700;background:#f3f3ef;color:#343434}
+.request-state.new_request{background:#fff0c4;color:#885a00}.request-state.review,.request-state.quote{background:#e6edfa;color:#25497d}.request-state.scheduled{background:#e9ebfc;color:#464e88}.request-state.done{background:#dff2df;color:#245d30}
+.client-request-hint{border-left:4px solid #d8ff00;background:#f7f8ec;padding:10px 12px;border-radius:5px;font-size:12px;margin:0 0 12px;color:#373737}
+#publishedReportPanel{margin-top:22px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px}
+#publishedReportList{display:grid;gap:8px;margin-top:12px}
+.published-report-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #ededed;flex-wrap:wrap}
+.published-report-row strong,.published-report-row small{display:block}.published-report-row small{color:#666;font-size:12px;margin-top:4px}
 @media(max-width:740px){.people-roster-head{display:none}.people-member-row{grid-template-columns:1fr auto;gap:8px}.people-member-actions{grid-column:1/-1}.people-dialog{padding:18px}.people-member-info strong{font-size:15px}}
 </style><link rel="stylesheet" href="./map-mobile.css?v=1"></head><body class="map-auth-locked">
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back" href="./">← Back to Reports</a></div></header>
@@ -409,13 +420,13 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 </section>
 <section id="projectTasksView" class="inside-section hidden">
 <div class="report-tasks-heading"><div><h2>All tasks</h2><p>Tasks across all plans. Select tasks for a professional client PDF, or export the whole project.</p></div><div class="actions"><button type="button" class="btn outline" id="openProjectReportBuilder">Generate report…</button><button type="button" class="btn" id="exportAllTasksPdf">↓ Full project PDF</button></div></div>
-<div class="report-task-toolbar"><label><input id="reportSelectAll" type="checkbox"> Select all</label><span id="selectedTasksCount">0 selected</span><button type="button" class="btn outline" id="exportSelectedTasksPdf" disabled>↓ Download selected PDF</button></div><div id="allTasksList"></div></section>
+<div class="row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px"><span id="newRequestCounter" class="request-state new_request">0 new requests</span><select id="allTaskStatusFilter" aria-label="Filter project tasks by status" style="max-width:220px"><option value="all">All statuses</option><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div><div class="report-task-toolbar"><label><input id="reportSelectAll" type="checkbox"> Select all</label><span id="selectedTasksCount">0 selected</span><button type="button" class="btn outline" id="exportSelectedTasksPdf" disabled>↓ Download selected PDF</button></div><div id="allTasksList"></div><section id="publishedReportPanel"><div class="library-heading"><div><h3>Published reports</h3><p class="muted">Reports prepared for this property by URBANCARE.</p></div><button type="button" class="btn outline" id="refreshPublishedReports">Refresh</button></div><div id="publishedReportList" aria-live="polite"></div></section></section>
 <section id="projectPhotosView" class="inside-section hidden"><div class="library-heading"><div><h2>Photos</h2><p>All project photos, including photos from task activities.</p></div><label class="btn" for="projectPhotoUpload">+ Upload photos</label><input id="projectPhotoUpload" type="file" accept="image/*" multiple hidden></div><input id="photoSearch" type="search" placeholder="Search photos or tasks…" aria-label="Search photos" class="library-search"><div id="projectPhotoGallery" class="asset-gallery"></div></section>
 <section id="projectFilesView" class="inside-section hidden"><div class="library-heading"><div><h2>Files</h2><p>Uploaded documents and files attached to individual tasks.</p></div><label class="btn" for="projectFileUpload">+ Upload files</label><input id="projectFileUpload" type="file" multiple hidden></div><input id="fileSearch" type="search" placeholder="Search files…" aria-label="Search files" class="library-search"><div id="projectFileList" class="asset-list"></div></section>
 <section id="projectSpecsView" class="inside-section hidden"><div class="library-heading"><div><h2>Specifications</h2><p>Technical documents and reference files for this project.</p></div><label class="btn" for="projectSpecUpload">+ Upload specification</label><input id="projectSpecUpload" type="file" multiple hidden></div><div id="projectSpecList" class="asset-list"></div></section>
 <section id="projectFormsView" class="inside-section hidden"><div class="library-heading"><div><h2>Forms & checklists</h2><p>Project checklists and checklists linked to tasks.</p></div><button id="newProjectForm" type="button" class="btn">+ New checklist</button></div><div id="projectFormList" class="asset-list"></div></section>
 <section id="projectSettingsView" class="inside-section hidden">
- <div class="settings-heading"><div><div class="eyebrow">PROJECT MANAGEMENT</div><h2>Project settings</h2><p>Manage information about this project. Changes save automatically on this device.</p></div><button id="settingsBackPlans" class="btn outline" type="button">← Back to plans</button></div>
+ <div class="settings-heading"><div><div class="eyebrow">PROJECT MANAGEMENT</div><h2>Project settings</h2><p>Manage project information. Changes save automatically online.</p></div><button id="settingsBackPlans" class="btn outline" type="button">← Back to plans</button></div>
  <div class="settings-card" id="projectPeopleCard">
   <div class="settings-card-title"><div><h3>People &amp; project access</h3><p id="peopleRoleNotice" class="muted" style="font-size:12px;margin:6px 0 0">Admin can manage this project. Users can add tasks, photos and comments, without editing or deleting existing records.</p></div><span>TEAM</span></div>
   <div class="people-actions"><button id="peopleAddBtn" type="button" class="btn">+ Add person</button><button id="peopleRefresh" type="button" class="btn outline">↻ Refresh</button><button id="peopleChangePassword" type="button" class="btn outline">Change my password</button><span id="peopleStatus" class="muted" role="status">Loading project team…</span></div>
@@ -451,6 +462,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <div class="workspace">
 <div class="maparea">
 <section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Replace image</label><input id="imageUpload" type="file" accept="image/*"></div>
+<div id="clientRequestHint" class="client-request-hint hidden">Have something that needs attention? Choose the pin tool and tap its location to send a maintenance request.</div>
 <div class="toolbar no-print" id="tools" aria-label="Plan markup tools">
 <button class="btn active" data-tool="pin" title="Place task pin" aria-label="Place task pin"><span aria-hidden="true">⌖</span></button>
 <button class="btn outline" data-tool="select" title="Select task" aria-label="Select task"><span aria-hidden="true">↖</span></button>
@@ -472,12 +484,12 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <p class="toolhint" id="toolHint">Upload an image, then choose Pin / task and click where the issue is located.</p>
 </section></div>
 <aside class="panel side"><div class="sidehead"><h2>Tasks</h2><span id="taskCount" class="count">0</span></div>
-<div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
 <div id="tasks"></div>
 <div id="taskDetail"><div id="taskEditor">
 <h3 id="editTaskHeading">Task details</h3><div class="fields" style="grid-template-columns:1fr 1fr;gap:8px"><div><label>Number</label><input id="taskNumber" readonly></div><div><label>Priority</label><select id="priority"><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="low">Low</option></select></div></div>
 <div style="margin-top:8px"><label>Title / location</label><input id="taskTitle" maxlength="150" placeholder="e.g. Glass panel — north façade"></div>
-<div style="margin-top:8px"><label>Status</label><select id="taskStatus"><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div style="margin-top:8px"><label>Status</label><select id="taskStatus"><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
 <div style="margin-top:8px"><label>Inspection category</label><select id="taskCategory"></select></div>
 <div style="margin-top:8px"><label>Observations / scope</label><textarea id="taskNotes" placeholder="Description, recommended work, access requirements, exclusions"></textarea></div>
 <div style="margin-top:8px"><label>Task photograph (optional)</label><input type="file" id="taskPhotoInput" accept="image/*"><img id="taskPhotoPreview" class="thumb" alt="Task attachment" style="display:none"></div>
@@ -496,7 +508,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
   <div class="task-modal-top"><strong id="modalTaskHeading">Task</strong><button class="task-modal-close" id="closeTaskModal" type="button" aria-label="Close task window">×</button></div>
   <div class="task-modal-columns">
    <div class="task-modal-main">
-    <div class="task-modal-name"><span class="task-modal-pin">◆</span><div><small id="modalLocation"></small><h2 id="modalTitle">Task</h2></div></div>
+    <div class="task-modal-name"><span class="task-modal-pin">◆</span><div><small id="modalLocation"></small><h2 id="modalTitle">Task</h2><span id="modalRequestStatus" class="request-state hidden"></span><p id="modalRequester" class="muted hidden" style="margin:5px 0 0;font-size:12px"></p></div></div>
     <section class="task-modal-section"><div class="task-section-title"><h3>Checklist</h3><button class="task-inline-button" id="addChecklistItem" type="button">+ New item</button></div><div id="modalChecklist"></div></section>
     <section class="task-modal-section"><div class="task-section-title"><h3>Activity & attachments</h3><div class="task-attach-wrap"><button type="button" class="task-inline-button" id="taskAttachMenuButton" aria-expanded="false" aria-controls="taskAttachMenu">+ Add attachment ▾</button>
 <div id="taskAttachMenu" class="task-attach-menu hidden">
@@ -521,6 +533,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
   </div>
  </div>
 </div>
+<div id="clientRequestDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="clientRequestHeading"><form id="clientRequestForm" class="people-dialog"><div class="people-dialog-top"><h2 id="clientRequestHeading">New maintenance request</h2><button type="button" id="clientRequestCancel" class="btn outline">Cancel</button></div><p class="muted">Tell URBANCARE what needs attention at the selected location. You can add photos and comments after submitting.</p><label for="clientRequestTitle">What needs attention?</label><input id="clientRequestTitle" required maxlength="150" placeholder="e.g. Glass cleaning required"><label for="clientRequestCategory">Category (optional)</label><select id="clientRequestCategory"></select><label for="clientRequestDetails">Details (optional)</label><textarea id="clientRequestDetails" maxlength="2000" rows="4" placeholder="Describe the issue, location or work required"></textarea><p id="clientRequestError" class="people-error" role="alert"></p><button type="submit" class="btn" id="clientRequestSubmit">Submit maintenance request</button></form></div>
 <div id="projectReportBuilder" class="report-builder-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reportBuilderHeading">
  <div class="report-builder-window">
   <header class="report-builder-top"><div><span class="eyebrow">URBANCARE / REPORTS</span><h2 id="reportBuilderHeading">Generate client report</h2></div><button id="closeProjectReportBuilder" type="button" class="task-modal-close" aria-label="Close report builder">×</button></header>
@@ -689,6 +702,7 @@ function renderPlanLibrary(){
   const name=document.createElement('span');name.textContent=plan.name;
   const count=document.createElement('small');count.textContent=(plan.tasks?.length||0)+' pins';
   details.append(name,count);card.append(thumb,details);
+  const requests=(plan.tasks||[]).filter(t=>t.status==='new_request').length;if(requests){const requestBadge=document.createElement('small');requestBadge.className='request-state new_request';requestBadge.textContent=requests+' new request'+(requests===1?'':'s');details.append(requestBadge)}
   if(plan.tasks?.length){const bubble=document.createElement('span');bubble.className='plan-bubble';bubble.textContent=plan.tasks.length;card.append(bubble)}
   card.onclick=async()=>{try{await openPlan(plan.id)}catch(err){console.error('URBANCARE plan open failed',err);alert('Unable to open plan: '+(err?.message||err))}};target.append(card);
  }
@@ -703,7 +717,7 @@ function showProjectSection(name){
  for(const part of ['plans','tasks','photos','files','specs','forms','settings'])$({plans:'plansLibrary',tasks:'projectTasksView',photos:'projectPhotosView',files:'projectFilesView',specs:'projectSpecsView',forms:'projectFormsView',settings:'projectSettingsView'}[part]).classList.toggle('hidden',part!==name);
  document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===name));
  if(name==='plans')renderPlanLibrary();
- if(name==='tasks')renderAllTasks();
+ if(name==='tasks'){renderAllTasks();void renderPublishedReports()}
  if(['photos','files','specs','forms'].includes(name))renderProjectCollection(name);
  refreshProjectCounts();
  window.UCMapPeople?.updatePermissions();
@@ -724,7 +738,7 @@ async function openPlan(id){
  // Activate the drawing BEFORE rendering so a faulty field can never leave the view blank.
  openedPlanId=plan.id;
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
- selected=null;working=null;zoom=1;
+ selected=null;working=null;zoom=1;setTool('pin');
  $('openPlanName').textContent=plan.name||'Untitled plan';
  for(const item of ['plansLibrary','projectTasksView','projectPhotosView','projectFilesView','projectSpecsView','projectFormsView','projectSettingsView'])$(item)?.classList.add('hidden');
  editor.classList.remove('hidden');
@@ -797,10 +811,34 @@ $('removePlan').onclick=async()=>{
  openedPlanId=null;project.image='';project.tasks=[];project.marks=[];selected=null;
  await save();showProjectSection('plans');
 };
+const taskStatusName=status=>({new_request:'New request',review:'Under review',quote:'Quote issued',scheduled:'Scheduled',open:'Open',progress:'In progress',done:'Completed'})[status]||String(status||'Open');
+function isClientRole(){return !!project&&window.UCMapCloud?.role(project.id)==='client'}
+function currentIdentity(){return window.UCMapCloud?.identity()||{}}
+function canMoveTask(task){if(!task||!project)return false;const access=window.UCMapCloud?.role(project.id);return ['owner','admin'].includes(access)||(access==='client'&&task.status==='new_request'&&task.requesterId===currentIdentity().id)}
+function activityIdentity(){if(!isClientRole())return {};const u=currentIdentity();return {authorId:u.id,authorEmail:u.email}}
+async function renderPublishedReports(){
+ const root=$('publishedReportList');if(!root||!project)return;const id=project.id;
+ root.textContent='Loading reports…';
+ try{
+  const rows=await window.UCMapCloud.publishedReports(id);
+  if(project?.id!==id)return;root.replaceChildren();
+  if(!rows.length){root.textContent='No published reports yet.';return}
+  for(const item of rows){
+   const row=document.createElement('div');row.className='published-report-row';
+   const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
+   title.textContent=item.title||'Project task report';meta.textContent=[item.report_number,item.report_date,item.task_count?item.task_count+' tasks':''].filter(Boolean).join(' · ');info.append(title,meta);
+   const download=document.createElement('button');download.type='button';download.className='btn outline';download.textContent='Download PDF';
+   download.onclick=async()=>{download.disabled=true;try{await window.UCMapCloud.downloadReport(id,item.pdf_path,item.report_number||item.title)}catch(err){alert('Report could not be downloaded: '+err.message)}finally{download.disabled=false}};
+   row.append(info,download);root.append(row);
+  }
+ }catch(error){if(project?.id===id)root.textContent='Unable to load published reports. Select Refresh to try again.'}
+}
+$('refreshPublishedReports').onclick=()=>void renderPublishedReports();
 function renderAllTasks(){
  const root=$('allTasksList');root.replaceChildren();
- const tasks=(project.plans||[]).flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));
- if(!tasks.length){root.textContent='No tasks yet. Open a drawing and add pins to create tasks.';if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();return}
+ const allTasks=(project.plans||[]).flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));const newCount=allTasks.filter(({t})=>t.status==='new_request').length;$('newRequestCounter').textContent=newCount+' new request'+(newCount===1?'':'s');
+ const filter=$('allTaskStatusFilter').value,tasks=allTasks.filter(({t})=>filter==='all'||t.status===filter).sort((a,b)=>Number(b.t.status==='new_request')-Number(a.t.status==='new_request'));
+ if(!tasks.length){root.textContent=allTasks.length?'No tasks match this status.':'No tasks yet. Open a drawing and add pins to create tasks.';if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();return}
  for(const {plan,t} of tasks){
   const row=document.createElement('div');row.className='report-task-row';
   const check=document.createElement('input');check.type='checkbox';check.className='report-task-select';check.value=plan.id+'|'+t.id;check.setAttribute('aria-label','Include task '+t.number+' in report');
@@ -809,12 +847,13 @@ function renderAllTasks(){
   const meta=document.createElement('small');meta.textContent=plan.name+' · '+(t.category||'General observation');
   open.append(name,meta);
   open.onclick=async()=>{try{await openPlan(plan.id);selected=t.id;render();openTaskModal()}catch(error){alert('Could not open task: '+error.message)}};
-  const status=document.createElement('span');status.className='report-task-status';status.textContent=t.status||'Open';
+  const status=document.createElement('span');status.className='report-task-status request-state '+String(t.status||'open');status.textContent=taskStatusName(t.status);
   row.append(check,open,status);root.append(row);
  }
  if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();
 }
 
+$('allTaskStatusFilter').onchange=renderAllTasks;
 function projectTaskLinks(){return(project?.plans||[]).flatMap(plan=>(plan.tasks||[]).map(task=>({plan,task})))}
 function projectAssets(){
  const list=(project?.assets||[]).map(asset=>({asset,plan:null,task:null}));
@@ -932,7 +971,7 @@ function render(){
 }
 let movingPin=null;
 function relocateTaskPin(task,point){
- if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can move existing task pins.');return}
+ if(!canMoveTask(task)){alert('Only URBANCARE admins or the creator of a new client request can move this pin.');return}
  if(!project||!task)return;
  task.x=Math.max(0,Math.min(1,point.x));
  task.y=Math.max(0,Math.min(1,point.y));
@@ -946,7 +985,7 @@ function renderPins(){
  const layer=$('markerLayer');layer.replaceChildren();
  for(const task of project.tasks){
   const b=document.createElement('button');b.type='button';
-  b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'');
+  b.className='pin'+(task.id===selected?' selected':'')+(task.status==='done'?' done':'')+(task.priority==='urgent'?' urgent':'')+(task.status==='new_request'?' request-new':'');
   b.style.left=(task.x*100)+'%';b.style.top=(task.y*100)+'%';
   b.title=tool==='move'?'Move task #'+task.number+' — drag, or select then tap destination':task.number+' · '+task.title;
   b.setAttribute('aria-label',(tool==='move'?'Move':'Open')+' task '+task.number+' '+task.title);
@@ -954,6 +993,7 @@ function renderPins(){
   const span=document.createElement('span');span.textContent=task.number;b.append(span);
   b.onpointerdown=event=>{
    if(tool!=='move'||event.button!==0)return;
+   if(!canMoveTask(task)){event.stopPropagation();$('toolHint').textContent='You can only move your own new request pins before URBANCARE reviews them.';return}
    event.preventDefault();event.stopPropagation();
    selected=task.id;
    movingPin={id:task.id,pointerId:event.pointerId,original:{x:task.x,y:task.y},startX:event.clientX,startY:event.clientY,dragged:false};
@@ -988,7 +1028,7 @@ function renderPins(){
  }
 }
 
-function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=t.status.replace('progress','In progress')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
+function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=taskStatusName(t.status)+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
 function renderDetail(){const t=project.tasks.find(t=>t.id===selected);$('taskDetail').classList.toggle('open',!!t);$('noTask').style.display=t?'none':'block';if(!t)return;
  $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
  const pic=$('taskPhotoPreview');pic.style.display=t.photo?'block':'none';if(t.photo)pic.src=t.photo;else pic.removeAttribute('src');
@@ -1011,7 +1051,7 @@ function openTaskModal(){
  $('closeTaskModal').focus();
 }
 $('moveSelectedTaskPin').onclick=()=>{
- const task=selectedTask();if(!task)return;
+ const task=selectedTask();if(!task||!canMoveTask(task))return;
  closeTaskModal();
  document.body.classList.remove('plan-mobile-task-list');
  setTool('move');
@@ -1025,6 +1065,8 @@ function renderModalExtras(){
  const t=selectedTask();if(!t)return;
  $('modalTaskHeading').textContent='Task #'+t.number;
  $('modalTitle').textContent=t.title||'New observation';
+ const requestStatus=$('modalRequestStatus');requestStatus.textContent=taskStatusName(t.status);requestStatus.className='request-state '+String(t.status||'open');
+ const requester=$('modalRequester');requester.classList.toggle('hidden',!t.requesterEmail);requester.textContent=t.requesterEmail?'Requested by '+t.requesterEmail:'';
  $('modalLocation').textContent='#'+t.number+' | '+(project.plans?.find(p=>p.id===openedPlanId)?.name||'Project plan');
  const plan=project.plans?.find(p=>p.id===openedPlanId);
  $('modalPlanImage').src=plan?.image||project.image||'';
@@ -1050,6 +1092,7 @@ function renderModalExtras(){
   const row=document.createElement('article');row.className='activity-entry';
   const top=document.createElement('div');top.className='entry-top';
   const header=document.createElement('header');header.textContent=new Date(entry.created||Date.now()).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'})+' · '+(entry.type==='note'?'Comment':entry.type==='video'?'Video':entry.type==='file'?'File':entry.type==='link'?'Link':'Photo');
+  if(entry.authorEmail)header.textContent+=' · '+entry.authorEmail;
   top.append(header);
   if(entry.id!=='legacy'){
    const remove=document.createElement('button');remove.type='button';remove.className='entry-remove';remove.textContent='Remove';
@@ -1085,7 +1128,7 @@ $('addChecklistItem').onclick=()=>{
 };
 $('postActivity').onclick=()=>{
  const t=selectedTask(),text=$('activityMessage').value.trim();if(!t||!text)return;
- (t.activity||(t.activity=[])).push({id:uuid(),type:'note',text,created:Date.now()});$('activityMessage').value='';
+ (t.activity||(t.activity=[])).push({id:uuid(),type:'note',text,created:Date.now(),...activityIdentity()});$('activityMessage').value='';
  renderModalExtras();scheduleSave();
  requestAnimationFrame(()=>{const pane=$('taskModalScroll');if(pane)pane.scrollTop=pane.scrollHeight;});
 };
@@ -1094,7 +1137,7 @@ $('activityPhotoInput').onchange=async e=>{
  const targetId=task.id,files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));e.target.value='';
  for(const file of files){
   try{const img=await resizeImage(file,1300);const current=project.tasks.find(t=>t.id===targetId);if(!current)break;
-   (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,phase:$('taskPhotoPhase')?.value||'',created:Date.now()});
+   (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,phase:isClientRole()?'':($('taskPhotoPhase')?.value||''),created:Date.now(),...activityIdentity()});
   }catch(err){alert('Could not add '+file.name+': '+err.message)}
  }
  renderModalExtras();scheduleSave();
@@ -1118,7 +1161,7 @@ $('taskAttachMenuButton').onclick=()=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.task-attach-wrap'))closeAttachMenu()});
 $('taskAddLink').onclick=()=>{
  const t=selectedTask();closeAttachMenu();if(!t)return;
- const raw=prompt('Paste a website URL (https://...)');if(raw===null)return;
+ if(isClientRole())return;const raw=prompt('Paste a website URL (https://...)');if(raw===null)return;
  const url=raw.trim();
  if(!/^https?:\/\/[^\s]+$/i.test(url)||url.length>2048)return alert('Enter a valid http:// or https:// URL.');
  const text=prompt('Optional link description:','')||'';
@@ -1126,6 +1169,7 @@ $('taskAddLink').onclick=()=>{
  renderModalExtras();scheduleSave();
 };
 async function addLocalAttachments(inputId,type){
+ if(isClientRole())return;
  const input=$(inputId);
  const files=Array.from(input.files||[]);
  input.value='';closeAttachMenu();
@@ -1154,7 +1198,33 @@ $('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo=''
 $('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;closeTaskModal();render();scheduleSave()};
 $('taskFilter').onchange=renderTasks;
 function localPoint(event){const rect=$('stage').getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}}
+let pendingClientRequest=null,submittingClientRequest=false;
+function openClientRequest(point){
+ if(!isClientRole()||!openedPlanId||submittingClientRequest)return;
+ pendingClientRequest={projectId:project.id,planId:openedPlanId,point};
+ $('clientRequestForm').reset();$('clientRequestCategory').replaceChildren(new Option('Choose a category (optional)',''),...(TYPES[project.service]||[]).map(x=>new Option(x,x)));
+ $('clientRequestError').textContent='';$('clientRequestDialog').classList.remove('hidden');$('clientRequestTitle').focus();
+}
+function closeClientRequest(){if(submittingClientRequest)return;pendingClientRequest=null;$('clientRequestDialog').classList.add('hidden')}
+$('clientRequestCancel').onclick=closeClientRequest;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('clientRequestDialog').classList.contains('hidden'))closeClientRequest()});
+$('clientRequestForm').onsubmit=async e=>{
+ e.preventDefault();const draft=pendingClientRequest;
+ if(submittingClientRequest||!draft||!isClientRole()||project.id!==draft.projectId||openedPlanId!==draft.planId)return;
+ const title=$('clientRequestTitle').value.trim(),notes=$('clientRequestDetails').value.trim(),category=$('clientRequestCategory').value;
+ const who=currentIdentity();
+ if(!title||!who.id||!who.email){$('clientRequestError').textContent='Enter a request title and check your sign-in.';return}
+ submittingClientRequest=true;$('clientRequestSubmit').disabled=true;$('clientRequestCancel').disabled=true;
+ const number=Math.max(0,...project.tasks.map(t=>Number(t.number)||0))+1;
+ const task={id:uuid(),number,x:draft.point.x,y:draft.point.y,title,notes,category,status:'new_request',priority:'normal',photo:'',requesterId:who.id,requesterEmail:who.email,created:Date.now(),activity:[]};
+ project.tasks.push(task);selected=task.id;render();$('clientRequestDialog').classList.add('hidden');
+ try{await save();$('toolHint').textContent='Request submitted to URBANCARE. Add photos or comments in the task.'}
+ catch(err){alert('Request not saved online yet. Your draft is retained; reconnect or resolve the save error before leaving. '+err.message)}
+ finally{submittingClientRequest=false;pendingClientRequest=null;$('clientRequestSubmit').disabled=false;$('clientRequestCancel').disabled=false}
+ if(project?.id===draft.projectId&&openedPlanId===draft.planId){selected=task.id;render();openTaskModal()}
+};
 function addTask(point){
+ if(isClientRole()){openClientRequest(point);return}
  const restricted=window.UCMapPeople?.isRestricted();
  let title='New observation';
  if(restricted){const entered=prompt('Task title / observation location:');if(!entered?.trim())return;title=entered.trim().slice(0,150)}
@@ -1163,8 +1233,8 @@ function addTask(point){
  project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();
  if(!restricted)$('taskTitle').focus();
 }
-function setTool(name){if(window.UCMapPeople?.isRestricted()&&!['pin','select'].includes(name)){alert('Your User role cannot edit the plan or existing pins.');return}tool=name;pendingErase=null;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
- $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('stage').classList.toggle('erase-cursor',name==='erase');$('toolHint').textContent=({pin:'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.',erase:'Tap an arrow, circle, rectangle or freehand mark to erase it. Task pins and the original image stay unchanged.'})[name]||'';renderPins()}
+function setTool(name){if(window.UCMapPeople?.isRestricted()&&!['pin','select',...(isClientRole()?['move']:[])].includes(name)){alert('Your User role cannot edit the plan or existing pins.');return}tool=name;pendingErase=null;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
+ $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('stage').classList.toggle('erase-cursor',name==='erase');$('toolHint').textContent=({pin:isClientRole()?'Tap a location to submit a maintenance request.':'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:isClientRole()?'Drag your own new request pin, or select it then tap its new location.':'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.',erase:'Tap an arrow, circle, rectangle or freehand mark to erase it. Task pins and the original image stay unchanged.'})[name]||'';renderPins()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 const stage=$('stage');stage.style.touchAction='pan-x pan-y';
 let pendingTouchPin=null,pendingErase=null;
@@ -1260,8 +1330,8 @@ function drawMarks(){const svg=$('drawing');svg.replaceChildren();for(const mark
  if(mark.type==='circle')el('ellipse',{...common,cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(x2-x1)/2,ry:Math.abs(y2-y1)/2});
  if(mark.type==='arrow'){el('line',{...common,x1,y1,x2,y2});const ang=Math.atan2(y2-y1,x2-x1),len=25;el('polyline',{...common,points:[[x2-len*Math.cos(ang-.5),y2-len*Math.sin(ang-.5)],[x2,y2],[x2-len*Math.cos(ang+.5),y2-len*Math.sin(ang+.5)]].map(p=>p.join(',')).join(' ')})}
  }}
-$('undoDrawing').onclick=()=>{project.marks.pop();drawMarks();scheduleSave()};
-$('clearDrawing').onclick=()=>{if(project.marks.length&&confirm('Clear all annotations from this project?')){project.marks=[];drawMarks();scheduleSave()}};
+$('undoDrawing').onclick=()=>{if(window.UCMapPeople?.isRestricted())return;project.marks.pop();drawMarks();scheduleSave()};
+$('clearDrawing').onclick=()=>{if(window.UCMapPeople?.isRestricted())return;if(project.marks.length&&confirm('Clear all annotations from this project?')){project.marks=[];drawMarks();scheduleSave()}};
 $('zoomIn').onclick=()=>{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()};
 $('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()};
 $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
@@ -1294,7 +1364,19 @@ $('createProjectForm').onsubmit=async e=>{
 };
 $('homeNewProject').onclick=()=> $('newProject').click();
 $('backToProjects').onclick=async()=>{try{if(project)await flushSave();await reloadProjects();project=null;openedPlanId=null;selected=null;showHome();state('Up to date','saved')}catch(e){alert('Could not return to Projects: '+e.message)}};
-function showHome(){$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
+let requestLinkHandled=false;
+async function openRequestedLink(){
+ if(requestLinkHandled)return;requestLinkHandled=true;
+ const params=new URLSearchParams(location.search),id=params.get('project'),taskId=params.get('task');
+ if(!id||!all.some(p=>p.id===id))return;
+ try{
+  await choose(id);
+  if(project?.id!==id||!taskId)return;
+  const plan=project.plans.find(p=>(p.tasks||[]).some(t=>t.id===taskId));
+  if(plan){await openPlan(plan.id);selected=taskId;render();openTaskModal()}
+ }catch(err){state('Could not open linked request: '+err.message,'error')}
+}
+function showHome(){document.body.classList.remove('uc-client','uc-member-restricted');$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
 function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27)}
 function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');showWorkspaceHeader();window.scrollTo({top:0,behavior:'instant'})}
 function renderProjectCards(){
@@ -1312,7 +1394,7 @@ function renderProjectCards(){
   const foot=document.createElement('div');foot.className='foot';
   const status=document.createElement('span');status.className='status'+(p.projectStatus==='completed'?' completed':'');status.textContent=p.projectStatus==='completed'?'Completed':'Current';
   const stats=document.createElement('span');stats.className='taskstats';const count=p.__cloudOnly?p.cloudTaskCount:(p.plans?.length?p.plans.reduce((n,x)=>n+(x.tasks?.length||0),0):p.tasks?.length||0);stats.textContent=(p.__cloudOnly?p.cloudPlanCount:(p.plans?.length||0))+' plans · '+count+' tasks';foot.append(status,stats);card.append(foot);
-  const fav=document.createElement('button');fav.type='button';fav.className='favorite'+(p.favorite?' on':'');fav.textContent=p.favorite?'★':'☆';fav.title=p.favorite?'Remove favourite':'Add favourite';fav.setAttribute('aria-label',fav.title);
+  const fav=document.createElement('button');fav.type='button';fav.className='favorite'+(p.favorite?' on':'')+(!window.UCMapCloud?.canAdmin(p.id)?' hidden':'');fav.textContent=p.favorite?'★':'☆';fav.title=p.favorite?'Remove favourite':'Add favourite';fav.setAttribute('aria-label',fav.title);
   fav.onclick=async event=>{event.stopPropagation();try{const full=p.__cloudOnly?await window.UCMapCloud.open(p.id):p;full.favorite=!full.favorite;await dbPut(full);await reloadProjects()}catch(e){alert('Could not update project: '+e.message)}};card.append(fav);
   card.onclick=()=>choose(p.id).catch(e=>alert(e.message));
   card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(p.id).catch(err=>alert(err.message))}};
@@ -1345,15 +1427,15 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261223-cover2" defer></script><script src="./map-mobile.js?v=20261224-stable1" defer></script><script src="./map-cloud-sync.js?v=20261224-invite1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client1" defer></script><script src="./map-cloud-sync.js?v=20261224-client1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. A new account receives a one-time temporary password.</p>
   <label for="peopleNewName">Name</label><input id="peopleNewName" required maxlength="140" autocomplete="off" placeholder="Full name">
   <label for="peopleNewEmail">Email address</label><input type="email" id="peopleNewEmail" required maxlength="254" autocomplete="off" placeholder="name@example.com">
   <label for="peopleNewPhone">Phone (optional)</label><input id="peopleNewPhone" type="tel" maxlength="40" autocomplete="off" placeholder="04…">
-  <label for="peopleNewRole">Project access</label><select id="peopleNewRole"><option value="user">User — add tasks, photos, comments and reports</option><option value="admin">Admin — manage and edit project</option></select>
-  <p class="muted" style="font-size:12px">User cannot edit or delete existing work. Only the project owner can grant Admin access.</p>
+  <label for="peopleNewRole">Project access</label><select id="peopleNewRole"><option value="user">User — add tasks, photos, comments and reports</option><option value="client">Client — requests, comments, photos and work history</option><option value="admin">Admin — manage and edit project</option></select>
+  <p class="muted" style="font-size:12px">Clients can submit maintenance requests and move their own new pins until review. Users and Clients cannot edit or delete existing work. Only the owner can grant Admin access.</p>
   <p id="peopleAddError" class="people-error" role="alert"></p>
   <button class="btn" id="peopleSubmitBtn" type="submit">Create / assign account</button>
  </form>
@@ -1377,4 +1459,4 @@ document.addEventListener('DOMContentLoaded',async()=>{
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261224-invite1" defer></script></body></html>
+</div><script src="./map-people.js?v=20261224-client1" defer></script></body></html>

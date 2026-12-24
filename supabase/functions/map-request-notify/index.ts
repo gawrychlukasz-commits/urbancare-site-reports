@@ -1,0 +1,69 @@
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+const URL=Deno.env.get("SUPABASE_URL")||"",SECRET=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+const ORIGIN="https://reports.urbancare.au",SENDER="service@urbancare.au";
+const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
+const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:cors});
+const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+Deno.serve(async req=>{
+ const origin=req.headers.get("origin");
+ if(origin&&origin!==ORIGIN)return reply(403,{error:"Unapproved website"});
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST")return reply(405,{error:"Method not allowed"});
+ if(!URL||!SECRET)return reply(503,{error:"Notification service unavailable"});
+ const bearer=req.headers.get("authorization")||"";
+ if(!bearer.startsWith("Bearer "))return reply(401,{error:"Sign in first"});
+ try{
+  const admin=createClient(URL,SECRET,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:session,error:authError}=await admin.auth.getUser(bearer.slice(7));
+  if(authError||!session?.user)return reply(401,{error:"Invalid session"});
+  const caller=session.user.id,body=await req.json(),projectId=body.projectId;
+  if(!uuid(projectId))return reply(400,{error:"Invalid project"});
+  const {data:project,error:projectErr}=await admin.from("map_projects").select("id,owner_id").eq("id",projectId).maybeSingle();
+  if(projectErr||!project)return reply(404,{error:"Project not available"});
+  let role=project.owner_id===caller?"owner":"";
+  if(!role){const {data:member,error}=await admin.from("map_project_members").select("role").eq("project_id",projectId).eq("user_id",caller).maybeSingle();if(error||!member)return reply(403,{error:"Project not available"});role=member.role}
+  if(!["client","owner","admin"].includes(role))return reply(403,{error:"No notification access"});
+  async function deliverPending(){
+  const key=(Deno.env.get("RESEND_API_KEY")||"").trim();if(!key){console.error("request-notification-sender-unconfigured");return {sent:0,failed:1}}
+  const cutoff=new Date(Date.now()-120000).toISOString();
+  let query=admin.from("map_request_notifications").select("*").eq("project_id",projectId).is("sent_at",null).or("attempt_at.is.null,attempt_at.lt."+cutoff).order("created_at").limit(6);
+  if(role==="client")query=query.eq("requester_id",caller);
+  const {data:pending,error:readError}=await query;if(readError)throw readError;
+  let sent=0,failed=0;
+  for(const row of pending||[]){
+   const now=new Date().toISOString();
+   const {data:claimed,error:claimError}=await admin.from("map_request_notifications").update({attempt_at:now}).eq("project_id",projectId).eq("task_id",row.task_id).is("sent_at",null).or("attempt_at.is.null,attempt_at.lt."+cutoff).select("task_id").maybeSingle();
+   if(claimError){failed++;continue}if(!claimed)continue;
+   const link=ORIGIN+"/map-tasks.html?project="+encodeURIComponent(projectId)+"&task="+encodeURIComponent(row.task_id);
+   const subject="URBANCARE | New maintenance request #"+row.task_number;
+   const text=["New property maintenance request","", "Project: "+row.project_title,"Plan: "+row.plan_name,"Request #"+row.task_number+": "+row.task_title,"Submitted by: "+row.requester_email,"","Details: "+(row.task_details||"No further details supplied."),"","Open the request: "+link,"","Status: New request — awaiting URBANCARE review."].join("\n");
+   try{
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"uc-request-"+projectId+"-"+row.task_id},body:JSON.stringify({from:"URBANCARE <"+SENDER+">",to:[SENDER],subject,text}),signal:AbortSignal.timeout(10000)});
+    if(!response.ok){console.error("request-notification-provider",response.status);failed++;continue}
+    const result=await response.json();if(!result.id){failed++;continue}
+    const {error:markError}=await admin.from("map_request_notifications").update({sent_at:new Date().toISOString(),provider_id:String(result.id)}).eq("project_id",projectId).eq("task_id",row.task_id).eq("attempt_at",now);
+    if(markError){console.error("request-notification-update",markError.code);failed++;continue}
+    sent++;
+   }catch(err){console.error("request-notification-send",err instanceof Error?err.name:"unknown");failed++}
+  }
+  return {sent,failed};
+  }
+  // The Client write uses the requester JWT, never the service role, so the database
+  // applies the narrow client-save rules. The durable queue is populated by that transaction.
+  if(body.action==="save"){
+   if(role!=="client")return reply(403,{error:"Only Clients can submit through this endpoint"});
+   if(!Number.isInteger(body.expectedVersion)||body.expectedVersion<1||!body.doc||typeof body.doc!=="object")return reply(400,{error:"Invalid request document"});
+   const anon=Deno.env.get("SUPABASE_ANON_KEY")||"sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
+   const scoped=createClient(URL,anon,{global:{headers:{Authorization:bearer}},auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:version,error:saveError}=await scoped.rpc("client_save_map_project",{p_id:projectId,p_expected_version:body.expectedVersion,p_doc:body.doc});
+   if(saveError)return reply(400,{error:saveError.message});
+   if(version!==-1&&version!==null){
+    const job=deliverPending().catch(e=>console.error("request-notification-queued",e instanceof Error?e.name:"unknown"));
+    EdgeRuntime.waitUntil(job);
+   }
+   return reply(200,{ok:true,version});
+  }
+  if(body.action&&body.action!=="deliver")return reply(400,{error:"Unknown action"});
+  const result=await deliverPending();return reply(200,{ok:true,...result});
+ }catch(err){console.error("request-notification-error",err instanceof Error?err.name:"unknown");return reply(503,{error:"Request alerts are queued; delivery will be retried"})}
+});
