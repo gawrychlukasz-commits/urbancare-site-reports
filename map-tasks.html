@@ -453,7 +453,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  #planEditor .plan-editor-bar{gap:6px}
 }
 </style><link rel="stylesheet" href="./map-mobile.css?v=20261224-client-help1"><style>
-/* One compact, personalised project header. The workspace banner is home-only. */
+/* Personalised project header: dedicated title area on the left, wider cover image on the right. The workspace banner is home-only. */
 @media screen{
  html:has(#projectWorkspace:not(.hidden)){--uc-project-heading-inset:0px;--uc-sidebar-offset:calc(var(--uc-project-heading-height) + 8px)}
  body:has(#projectWorkspace:not(.hidden)) #mapBrandHeader{display:none!important}
@@ -462,10 +462,18 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
   position:sticky;top:0;z-index:80;isolation:isolate;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px;
   background:#101010;color:#fff;border:0;border-radius:0 0 8px 8px;box-shadow:none;margin:0 0 7px;padding:8px 11px;min-height:54px;
  }
- body #projectWorkspace>.headerline.project-header.has-brand-image::before{
-  content:"";position:absolute;inset-block:0;left:50%;width:min(35%,440px);transform:translateX(-50%);z-index:0;pointer-events:none;
-  background-image:linear-gradient(90deg,#101010 0%,transparent 23%,transparent 77%,#101010 100%),var(--uc-brand-image);background-position:center;background-size:cover;background-repeat:no-repeat;opacity:.60;
+ body #projectWorkspace>.headerline.project-header.has-brand-image{
+  min-height:76px;padding-block:9px;
  }
+ body #projectWorkspace>.headerline.project-header.has-brand-image::before{
+  content:"";position:absolute;inset-block:0;left:43%;right:0;width:auto;transform:none;z-index:0;pointer-events:none;
+  border-radius:0 0 8px 0;
+  background-image:linear-gradient(90deg,#101010 0%,#101010 7%,#10101026 23%,transparent 57%,#10101060 82%,#101010c9 100%),var(--uc-brand-image);
+  background-position:center 48%;background-size:cover;background-repeat:no-repeat;opacity:1;
+ }
+ body #projectWorkspace>.project-header.has-brand-image .project-heading-identity{flex:0 1 46%;min-width:0}
+ body #projectWorkspace>.project-header.has-brand-image .project-header-status{text-shadow:0 1px 4px #000,0 0 8px #000}
+ 
  .project-header>.project-heading-identity,.project-header>.project-header-controls{position:relative;z-index:1}
  .project-heading-identity{display:flex;align-items:center;gap:12px;flex:1 1 auto;min-width:0}
  .project-header-wordmark{font-size:12px;font-weight:850;letter-spacing:.015em;flex:0 0 auto;border-right:1px solid #ffffff55;padding-right:12px}
@@ -496,9 +504,17 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  body #projectWorkspace .project-inside{margin-top:0}
  body #projectWorkspace .inside-main{padding-top:0}
 }
+@media screen and (min-width:761px) and (max-width:1050px){
+ body #projectWorkspace>.project-header.has-brand-image .project-heading-identity{flex-basis:51%}
+ body #projectWorkspace>.headerline.project-header.has-brand-image::before{left:48%}
+}
 @media screen and (max-width:760px){
  body.uc-client:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header,body #projectWorkspace>.headerline.project-header{top:0;gap:6px;padding:6px 8px;min-height:50px;box-shadow:none;margin-bottom:5px}
- body #projectWorkspace>.headerline.project-header.has-brand-image::before{width:min(34%,180px);left:57%}
+ body:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image,
+ body.uc-client:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image{min-height:64px;padding-block:7px}
+ body #projectWorkspace>.project-header.has-brand-image .project-heading-identity{flex-basis:62%}
+ body #projectWorkspace>.headerline.project-header.has-brand-image::before{left:54%;background-image:linear-gradient(90deg,#101010 0%,#101010 15%,#10101038 35%,transparent 55%,#101010b3 100%),var(--uc-brand-image);background-position:center}
+ 
  .project-heading-identity{display:block}
  .project-header-wordmark{display:block;padding:0;border:0;font-size:10px;line-height:1.1;margin:0 0 4px}
  body #projectWorkspace>.project-header #workspaceTitle{font-size:16px;line-height:1.22}
@@ -510,6 +526,11 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  .project-header-menu>summary{min-height:40px;font-size:11px;padding:7px 8px}
  .project-header-menu-panel .btn,.project-header-menu-panel .back{min-height:43px;font-size:13px}
  body.uc-client:has(#projectWorkspace:not(.hidden)) .shell{padding-top:0!important}
+}
+/* Preserve drawing space in short/landscape windows. No plan layout or zoom rules are changed. */
+@media screen and (max-height:520px){
+ body:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image,
+ body.uc-client:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image{min-height:54px;padding-block:5px}
 }
 @media print{
  #projectWorkspace>.project-header{background:white!important;color:#111!important;position:static!important;display:block!important;box-shadow:none!important}
