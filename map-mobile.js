@@ -119,7 +119,7 @@ function update(){
  fabIcon.textContent=icon;fabLabel.textContent=label;
  options.querySelectorAll("button").forEach(b=>{
   const action=b.dataset.extraAction;
-  b.disabled=action==="import"?!window.UCMapCloud?.canCreate():!project&&action!=="classic";
+  b.disabled=action==="classic"?!window.UCMapCloud?.canViewClassicReports?.():action==="import"?!window.UCMapCloud?.canCreate():!project;
  });
 }
 nav.addEventListener("click",event=>{
@@ -160,7 +160,7 @@ options.addEventListener("click",event=>{
  else if(action==="report"){section("tasks");setTimeout(()=>{if(window.UCMapPeople?.isClient?.())$("publishedReportPanel")?.scrollIntoView({block:"start",behavior:"smooth"});else $("openProjectReportBuilder")?.click()},80)}
  else if(action==="backup")$("downloadBackup")?.click();
  else if(action==="import")$("importProject")?.click();
- else if(action==="classic")window.location.href="./";
+ else if(action==="classic"&&window.UCMapCloud?.canViewClassicReports?.())window.location.href="./";
  updateSoon();
 });
 close.onclick=()=>setMore(false);

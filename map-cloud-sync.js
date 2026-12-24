@@ -18,6 +18,7 @@ const updateLabel=(message,level="normal")=>{
  const status=$("mapCloudStatus");if(status){status.textContent=message;status.dataset.state=level}
  const email=$("mapAccountEmail");if(email){email.textContent=active?user?.email||"Signed in":"";email.classList.toggle("hidden",!active)}
  $("mapCloudSignOut")?.classList.toggle("hidden",!active);
+ updateReportsNavigation();
  for(const id of ["homeNewProject","newProject","importProject"])if($(id))$(id).disabled=!active||!workspaceOwner;
 };
 function showGate(title,hint,signIn=false){
@@ -168,6 +169,18 @@ async function refreshRoles(){
 }
 function role(projectId){if(!active)return 'none';if(owners.get(projectId)===user?.id)return 'owner';return roles.get(projectId)||'none'}
 function canAdmin(projectId){return ['owner','admin'].includes(role(projectId))}
+// Only a verified team account can navigate to the legacy report builder.
+// A client project stays restricted even for an account with a different role elsewhere.
+function canViewClassicReports(){
+ if(!active||!user)return false;
+ if(inProject()&&role(project.id)==='client')return false;
+ return workspaceOwner||[...roles.values()].some(r=>r==='admin'||r==='user')||[...owners.values()].some(id=>id===user.id);
+}
+function updateReportsNavigation(){
+ const allowed=canViewClassicReports();
+ document.body.classList.toggle('uc-reports-restricted',!allowed);
+ $("backToReports")?.classList.toggle("hidden",!allowed);
+}
 function identity(){return user?{id:user.id,email:String(user.email||"").toLowerCase()}:null}
 async function listRows(){
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at,created_at,favorite:doc->>favorite").order("updated_at",{ascending:false}).limit(500);
@@ -396,5 +409,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,identity,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
+window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canViewClassicReports,updateReportsNavigation,identity,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();

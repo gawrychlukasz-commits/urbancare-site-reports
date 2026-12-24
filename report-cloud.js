@@ -4,16 +4,38 @@
 "use strict";
 const URL="https://ysztlxvekbnqoikkvuii.supabase.co";
 const KEY="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
-let client=null,user=null,ready=null;
+let client=null,user=null,ready=null,checkingLegacyUser=null;
 const status=(message)=>{for(const el of document.querySelectorAll("[data-cloud-status]"))el.textContent=message};
+// The original Reports app is not part of the client portal.
+// Check actual project membership; never redirect the owner or other project team members.
+async function redirectClientOnlyAccount(){
+ if(!client||!user||!document.getElementById("connectReportCloud")||document.getElementById("mapLoginGate"))return false;
+ const accountId=user.id;
+ if(checkingLegacyUser===accountId)return false;
+ checkingLegacyUser=accountId;
+ try{
+  const [owner,members,owned]=await Promise.all([
+   client.from("map_workspace_owners").select("user_id").eq("user_id",accountId).maybeSingle(),
+   client.from("map_project_members").select("project_id,role").eq("user_id",accountId),
+   client.from("map_projects").select("id").eq("owner_id",accountId).limit(1)
+  ]);
+  if(owner.error||members.error||owned.error||user?.id!==accountId)return false;
+  const roles=(members.data||[]).map(m=>m.role);
+  const isClientOnly=roles.includes("client")&&!roles.some(role=>role==="admin"||role==="user")&&!owner.data&&!(owned.data||[]).length;
+  if(isClientOnly){window.location.replace("./map-tasks.html");return true}
+  return false;
+ }catch(e){console.warn("Could not verify Reports navigation rights");return false}
+ finally{if(checkingLegacyUser===accountId)checkingLegacyUser=null}
+}
 function init(){
  if(ready)return ready;
  ready=(async()=>{
   if(!window.supabase?.createClient){status("Website connection unavailable");return null}
   client=window.supabase.createClient(URL,KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
   const {data}=await client.auth.getUser();user=data?.user||null;
-  client.auth.onAuthStateChange((event,session)=>{user=session?.user||null;status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");void renderArchive()});
+  client.auth.onAuthStateChange((event,session)=>{user=session?.user||null;status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");if(event==="SIGNED_IN"||event==="INITIAL_SESSION")setTimeout(()=>void redirectClientOnlyAccount(),0);void renderArchive()});
   status(user?"Cloud connected · "+(user.email||"Owner"):"Cloud archive not connected");
+  if(await redirectClientOnlyAccount())return client;
   queueMicrotask(()=>void renderArchive());return client;
  })().catch(error=>{status("Website unavailable: "+error.message);return null}).then(result=>{if(!result)ready=null;return result});
  return ready;
