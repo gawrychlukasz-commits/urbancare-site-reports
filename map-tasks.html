@@ -36,7 +36,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #222}
 .pin{position:absolute;transform:translate(-50%,-100%);width:33px;height:33px;border:2px solid white;border-radius:50% 50% 50% 6px;rotate:-45deg;background:#d8ff00;box-shadow:0 2px 6px #0006;color:#111;font-weight:800;pointer-events:auto;display:grid;place-items:center;padding:0}
 .pin span{display:block;rotate:45deg;font-size:12px}.pin.selected{background:#111;color:#d8ff00;z-index:2}.pin.done{background:#b6b6b6}
 .pin.urgent{background:#ff9b91}.pin .sr{position:absolute;width:1px;height:1px;overflow:hidden}
-.stage.prompt-cursor{cursor:crosshair}.stage.draw-cursor{cursor:crosshair}
+.stage.prompt-cursor{cursor:crosshair}.stage.draw-cursor{cursor:crosshair}.stage.erase-cursor{cursor:crosshair}.stage.erase-cursor #markerLayer .pin{pointer-events:none}
 .empty{padding:60px 22px;text-align:center;color:#555}.empty strong{display:block;font-size:21px;font-weight:450;margin-bottom:12px}
 #imageUpload{display:none}.side{max-height:calc(100vh - 145px);overflow:auto;position:sticky;top:18px}
 .sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -459,6 +459,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 <button class="btn outline" data-tool="arrow" title="Draw arrow" aria-label="Draw arrow"><span aria-hidden="true">↗</span></button>
 <button class="btn outline" data-tool="rect" title="Draw rectangle" aria-label="Draw rectangle"><span aria-hidden="true">▢</span></button>
 <button class="btn outline" data-tool="circle" title="Draw circle" aria-label="Draw circle"><span aria-hidden="true">◯</span></button>
+<button class="btn outline" data-tool="erase" title="Erase individual markup" aria-label="Erase individual markup"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4-4a2 2 0 0 1 0-2.8l10-10a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 21H7Z"/><path d="m7.5 9.7 8.2 8.2M10 21h12"/></svg></button>
 <span class="divider"></span>
 <button class="btn outline" id="undoDrawing" title="Undo last annotation" aria-label="Undo last annotation"><span aria-hidden="true">↶</span></button>
 <button class="btn outline" id="clearDrawing" title="Clear all drawing marks" aria-label="Clear all drawing marks"><span aria-hidden="true">✕</span></button>
@@ -1162,14 +1163,60 @@ function addTask(point){
  project.tasks.push(task);selected=task.id;render();scheduleSave();openTaskModal();
  if(!restricted)$('taskTitle').focus();
 }
-function setTool(name){if(window.UCMapPeople?.isRestricted()&&!['pin','select'].includes(name)){alert('Your User role cannot edit the plan or existing pins.');return}tool=name;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
- $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('toolHint').textContent=({pin:'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.'})[name]||'';renderPins()}
+function setTool(name){if(window.UCMapPeople?.isRestricted()&&!['pin','select'].includes(name)){alert('Your User role cannot edit the plan or existing pins.');return}tool=name;pendingErase=null;syncDrawingTouchAction();document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===name);b.classList.toggle('outline',b.dataset.tool!==name)});
+ $('stage').classList.toggle('prompt-cursor',name==='pin'||name==='move');$('stage').classList.toggle('draw-cursor',['pen','arrow','rect','circle'].includes(name));$('stage').classList.toggle('erase-cursor',name==='erase');$('toolHint').textContent=({pin:'Tap anywhere on the image to add a task pin.',select:'Tap a task pin to open its details.',move:'Drag an existing pin, or select it then tap the new location. The original task, photos and notes stay linked.',pen:'Drag on the photo to draw a freehand mark.',arrow:'Drag from start to end to draw an arrow.',rect:'Drag to outline an area.',circle:'Drag to circle an area.',erase:'Tap an arrow, circle, rectangle or freehand mark to erase it. Task pins and the original image stay unchanged.'})[name]||'';renderPins()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 const stage=$('stage');stage.style.touchAction='pan-x pan-y';
-let pendingTouchPin=null;
+let pendingTouchPin=null,pendingErase=null;
+// Distances are measured in displayed CSS pixels, so erasing works on any image ratio and zoom.
+function markupDistance(mark,point,width,height){
+ const pixel=p=>({x:p.x*width,y:p.y*height});
+ const target=pixel(point);
+ const segment=(a,b)=>{
+  const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+  const t=l2?Math.max(0,Math.min(1,((target.x-a.x)*dx+(target.y-a.y)*dy)/l2)):0;
+  return Math.hypot(target.x-a.x-t*dx,target.y-a.y-t*dy);
+ };
+ const path=points=>{let d=Infinity;for(let i=0;i<points.length;i++)d=Math.min(d,segment(points[i],points[Math.max(0,i-1)]));return d};
+ if(!mark?.from||!mark?.to)return Infinity;
+ const a=pixel(mark.from),b=pixel(mark.to);
+ if(mark.type==='pen')return path((mark.points?.length?mark.points:[mark.from,mark.to]).map(pixel));
+ if(mark.type==='rect')return path([a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a]);
+ if(mark.type==='circle'){
+  const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,rx=Math.abs(a.x-b.x)/2,ry=Math.abs(a.y-b.y)/2;
+  if(!rx||!ry)return segment(a,b);
+  const steps=Math.max(32,Math.min(256,Math.ceil(Math.PI*Math.sqrt(Math.max(rx,ry)))));
+  const points=Array.from({length:steps+1},(_,i)=>{const angle=i*2*Math.PI/steps;return{x:cx+rx*Math.cos(angle),y:cy+ry*Math.sin(angle)}});
+  return path(points);
+ }
+ if(mark.type==='arrow'){
+  const angle=Math.atan2(mark.to.y-mark.from.y,mark.to.x-mark.from.x),head=offset=>pixel({x:mark.to.x-.025*Math.cos(angle+offset),y:mark.to.y-.025*Math.sin(angle+offset)});
+  return Math.min(segment(a,b),segment(head(-.5),b),segment(b,head(.5)));
+ }
+ if(mark.type==='line')return segment(a,b);
+ return Infinity;
+}
+function closestMarkupIndex(marks,point,width,height,tolerance){
+ let best=-1,distance=tolerance;
+ // Resolve overlapping equally close strokes in favour of the topmost (most recent) one.
+ for(let i=marks.length-1;i>=0;i--){const d=markupDistance(marks[i],point,width,height);if(d<=tolerance&&(best===-1||d<distance)){best=i;distance=d}}
+ return best;
+}
+function eraseMarkup(event){
+ if(!project?.image||window.UCMapPeople?.isRestricted())return;
+ const bounds=stage.getBoundingClientRect();
+ const index=closestMarkupIndex(project.marks,localPoint(event),bounds.width,bounds.height,event.pointerType==='touch'?16:9);
+ if(index===-1){$('toolHint').textContent='No markup here. Tap directly on a drawn line or shape to erase it.';return}
+ project.marks.splice(index,1);drawMarks();scheduleSave();
+ $('toolHint').textContent='Markup removed. Tap another mark to erase it, or choose a different tool.';
+}
 function syncDrawingTouchAction(){const canvas=$('stage');if(canvas)canvas.style.touchAction=['pen','arrow','rect','circle'].includes(tool)?'none':'pan-x pan-y'}
 stage.addEventListener('pointerdown',event=>{
  if(!project?.image||event.target.closest('button'))return;
+ if(tool==='erase'){
+  if(window.UCMapPeople?.isRestricted()||event.isPrimary===false||event.button!==0){pendingErase=null;return}
+  pendingErase={id:event.pointerId,x:event.clientX,y:event.clientY,projectId:project.id,planId:openedPlanId};return;
+ }
  const p=localPoint(event);
  if(tool==='pin'||tool==='move'){
   if(event.pointerType==='touch'){
@@ -1185,10 +1232,16 @@ stage.addEventListener('pointerdown',event=>{
  working={type:tool,from:p,to:p,points:[p]};drawMarks()
 });
 stage.addEventListener('pointermove',event=>{
+ if(pendingErase&&event.pointerId===pendingErase.id&&Math.hypot(event.clientX-pendingErase.x,event.clientY-pendingErase.y)>10)pendingErase=null;
  if(pendingTouchPin&&event.pointerId===pendingTouchPin.id&&Math.hypot(event.clientX-pendingTouchPin.x,event.clientY-pendingTouchPin.y)>12)pendingTouchPin=null;
  if(!working)return;const p=localPoint(event);working.to=p;if(working.type==='pen')working.points.push(p);drawMarks()
 });
 stage.addEventListener('pointerup',event=>{
+ if(tool==='erase'){
+  const tap=pendingErase;pendingErase=null;
+  if(tap&&tap.id===event.pointerId&&project?.id===tap.projectId&&openedPlanId===tap.planId&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<=10)eraseMarkup(event);
+  return;
+ }
  if(pendingTouchPin&&event.pointerId===pendingTouchPin.id){
   const tap=pendingTouchPin;pendingTouchPin=null;
   if(Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<12){if(tool==='pin')addTask(localPoint(event));else if(tool==='move'){const task=selectedTask();if(task)relocateTaskPin(task,localPoint(event));else $('toolHint').textContent='Select a pin first, then tap its new location.'}}
@@ -1200,7 +1253,7 @@ stage.addEventListener('pointerup',event=>{
  if(working.type==='pen')working.points.push(p);
  project.marks.push(working);working=null;drawMarks();scheduleSave()
 });
-stage.addEventListener('pointercancel',()=>{pendingTouchPin=null;working=null;drawMarks()});
+stage.addEventListener('pointercancel',()=>{pendingErase=null;pendingTouchPin=null;working=null;drawMarks()});
 function drawMarks(){const svg=$('drawing');svg.replaceChildren();for(const mark of [...project.marks,...(working?[working]:[])]){const el=(tag,attrs)=>{const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);svg.append(x);return x};const x1=mark.from.x*1000,y1=mark.from.y*1000,x2=mark.to.x*1000,y2=mark.to.y*1000;const common={stroke:'#e30027','stroke-width':'5',fill:'none','stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'};
  if(mark.type==='pen')el('polyline',{...common,points:mark.points.map(p=>(p.x*1000)+','+(p.y*1000)).join(' ')});
  if(mark.type==='rect')el('rect',{...common,x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.abs(x2-x1),height:Math.abs(y2-y1)});
