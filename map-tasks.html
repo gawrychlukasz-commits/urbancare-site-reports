@@ -513,7 +513,8 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  body:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image,
  body.uc-client:has(#projectWorkspace:not(.hidden)) #projectWorkspace>.headerline.project-header.has-brand-image{min-height:64px;padding-block:7px}
  body #projectWorkspace>.project-header.has-brand-image .project-heading-identity{flex-basis:62%}
- body #projectWorkspace>.headerline.project-header.has-brand-image::before{left:54%;background-image:linear-gradient(90deg,#101010 0%,#101010 15%,#10101038 35%,transparent 55%,#101010b3 100%),var(--uc-brand-image);background-position:center}
+ body #projectWorkspace>.headerline.project-header.has-brand-image::before{left:0;background-image:linear-gradient(90deg,#101010f5 0%,#101010d9 20%,#101010a8 42%,#1010104d 65%,#10101024 83%,#10101070 100%),var(--uc-brand-image);background-position:center 44%}
+ body #projectWorkspace>.project-header.has-brand-image .project-heading-identity{text-shadow:0 1px 5px #000}
  
  .project-heading-identity{display:block}
  .project-header-wordmark{display:block;padding:0;border:0;font-size:10px;line-height:1.1;margin:0 0 4px}
@@ -537,6 +538,21 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  #projectWorkspace>.project-header::before,.project-header-controls,.project-header-wordmark{display:none!important}
  #projectWorkspace>.project-header #workspaceTitle,#projectWorkspace>.project-header #workspaceSubtitle{color:#111!important}
 }
+
+/* Phone plan: use the screen as a map viewport, not a small image inside a padded card. */
+#mobilePlanFit{display:none}
+@media screen and (max-width:760px){
+ body.plan-open:has(#projectWorkspace:not(.hidden)) .shell{padding-inline:6px!important}
+ body.plan-open #planEditor .drawing-panel{position:relative;padding:0!important;border:0;border-radius:0;background:transparent}
+ body.plan-open #planEditor .stage-outer{padding:0!important;border:1px solid #d3d3d3;border-radius:8px;background:#e9ebe7;touch-action:none;overscroll-behavior:contain;scrollbar-width:none}
+ body.plan-open #planEditor .stage-outer::-webkit-scrollbar{display:none}
+ body.plan-open #planEditor .stage{margin:auto;touch-action:none!important}
+ body.plan-open #planEditor #tools{margin-top:5px!important}
+ body.plan-open:not(.plan-mobile-task-list) .mobile-action-fab{display:none!important}
+ #mobilePlanFit:not([hidden]){position:absolute;top:8px;right:8px;z-index:11;display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:64px;padding:5px 10px;border:1px solid #fff9;border-radius:20px;background:#111e;color:#fff;font-size:11px;font-weight:650;box-shadow:0 2px 9px #0003;touch-action:manipulation}
+ #mobilePlanFit:focus-visible{outline:3px solid #d8ff00;outline-offset:2px}
+}
+@media print{#mobilePlanFit{display:none!important}}
 
 /* Task photo viewer: full screen, uncut image, with a compact zoom/navigation bar. */
 #taskModal .activity-entry img[role="button"],#taskPhotoPreview[role="button"]{cursor:zoom-in}
@@ -691,6 +707,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 </div>
 <div class="stage-outer" id="stageOuter"><div class="empty" id="emptyImage"><strong>Your image goes here</strong><p>Upload a site photo, building elevation or drawing to start placing tasks.</p><label class="btn outline" for="imageUpload">Choose an image</label></div>
 <div class="stage prompt-cursor" id="stage" style="display:none"><img id="baseImage" alt="Project drawing or site image"><svg id="drawing" viewBox="0 0 1000 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg><div id="markerLayer"></div></div></div>
+<button type="button" id="mobilePlanFit" class="no-print" hidden aria-label="Fit whole plan" title="Fit whole plan">Fit whole</button>
 <p class="toolhint" id="toolHint">Upload an image, then choose Pin / task and click where the issue is located.</p>
 </section></div>
 <aside class="panel side"><div class="sidehead"><h2>Tasks</h2><span id="taskCount" class="count">0</span></div>
@@ -826,6 +843,7 @@ const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel ca
 for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
 let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer,openedPlanId=null,folderChoice='all',planView='grid';
 let desktopFitWhole=true,desktopTaskPanelPreference=null;
+let mobilePlanWhole=false,mobilePlanNeedsCenter=true,mobilePlanMetrics=null,lastPlanViewportMobile=null;
 const desktopPlanView=()=>window.matchMedia('(min-width:761px)').matches;
 const key='urbancare-map-tasks-trial-v1';
 function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
@@ -986,7 +1004,7 @@ async function openPlan(id){
  // Activate the drawing BEFORE rendering so a faulty field can never leave the view blank.
  openedPlanId=plan.id;
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
- selected=null;working=null;zoom=1;desktopFitWhole=true;setTool('pin');
+ selected=null;working=null;zoom=1;desktopFitWhole=true;mobilePlanWhole=false;mobilePlanNeedsCenter=true;mobilePlanMetrics=null;lastPlanViewportMobile=null;setTool('pin');
  $('openPlanName').textContent=plan.name||'Untitled plan';
  const picker=$('clientPlanPicker');
  picker.replaceChildren(...project.plans.map(p=>new Option(p.name||'Untitled plan',p.id)));
@@ -1247,12 +1265,19 @@ $('fileSearch').oninput=()=>renderProjectCollection('files');
 $('newProjectForm').onclick=()=>{if(!project)return;const title=prompt('Checklist name:');if(!title?.trim())return;project.forms.push({id:uuid(),title:title.trim().slice(0,140),items:[]});renderProjectForms();scheduleSave()};
 
 function categories(){const list=TYPES[project.service]||[];const select=$('taskCategory'),old=select.value;select.replaceChildren(new Option('General observation',''),...list.map(x=>new Option(x)));if(list.includes(old))select.value=old}
-// Fit the entire drawing inside the available viewport at 100%; zoom only the drawing.
+// Desktop fits the entire drawing. On phones the map fills the available viewport by default.
 // Pin and annotation coordinates stay in their original normalized image space.
 function fitDrawingWidth(width,height,intrinsicWidth,intrinsicHeight,scale){
  if(!(width>0&&height>0))return 0;
  const fitted=intrinsicWidth>0&&intrinsicHeight>0?Math.min(width,height*intrinsicWidth/intrinsicHeight):width;
  return Math.max(1,Math.floor(fitted*scale));
+}
+function mobileDrawingMetrics(width,height,intrinsicWidth,intrinsicHeight){
+ if(!(width>0&&height>0&&intrinsicWidth>0&&intrinsicHeight>0))return null;
+ const ratio=intrinsicWidth/intrinsicHeight;
+ const fit=Math.max(1,Math.floor(Math.min(width,height*ratio)));
+ const cover=Math.max(1,Math.ceil(Math.max(width,height*ratio)));
+ return {fit,cover,minZoom:fit/cover};
 }
 function layoutPlanViewport(){
  const editor=$('planEditor'),outer=$('stageOuter'),panel=outer?.closest('.drawing-panel'),image=$('baseImage'),stage=$('stage');
@@ -1261,7 +1286,9 @@ function layoutPlanViewport(){
  const px=(style,key)=>parseFloat(style[key])||0;
  const fullHeight=el=>el&&el.getClientRects().length?el.getBoundingClientRect().height+px(css(el),'marginTop')+px(css(el),'marginBottom'):0;
  const mobile=window.matchMedia('(max-width:760px)').matches;
- const whole=mobile||desktopFitWhole;
+ if(lastPlanViewportMobile!==null&&lastPlanViewportMobile!==mobile){zoom=1;desktopFitWhole=true;mobilePlanWhole=false;mobilePlanNeedsCenter=true}
+ lastPlanViewportMobile=mobile;
+ const whole=desktopFitWhole;
  outer.classList.toggle('fit-whole-screen',!mobile&&whole&&zoom<=1);
  const nav=mobile?document.querySelector('.mobile-bottom-nav'):null;
  const panelStyle=css(panel),rect=outer.getBoundingClientRect(),panelRect=panel.getBoundingClientRect();
@@ -1282,11 +1309,23 @@ function layoutPlanViewport(){
  const width=mobile?fittedRect.width-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight')-px(outerStyle,'borderLeftWidth')-px(outerStyle,'borderRightWidth')
   :outer.clientWidth-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight');
  const height=fittedRect.height-px(outerStyle,'paddingTop')-px(outerStyle,'paddingBottom')-px(outerStyle,'borderTopWidth')-px(outerStyle,'borderBottomWidth');
- const fitted=whole?fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom)
+ let fitted;
+ if(mobile){
+  mobilePlanMetrics=mobileDrawingMetrics(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0);
+  if(mobilePlanMetrics){
+   zoom=mobilePlanWhole?mobilePlanMetrics.minZoom:Math.max(mobilePlanMetrics.minZoom,Math.min(4,zoom));
+   fitted=mobilePlanWhole?mobilePlanMetrics.fit:Math.max(1,Math.ceil(mobilePlanMetrics.cover*zoom));
+  }else fitted=Math.max(1,Math.floor(width));
+ }else fitted=whole?fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom)
   :width>0?Math.max(1,Math.floor(width*zoom)):0;
  if(fitted)stage.style.width=fitted+'px';
- // The whole-plan view needs no scrolling; intentional zoom and width views remain pannable.
- if(whole&&zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
+ if(mobile&&mobilePlanMetrics&&mobilePlanNeedsCenter){
+  outer.scrollLeft=Math.max(0,(outer.scrollWidth-outer.clientWidth)/2);
+  outer.scrollTop=Math.max(0,(outer.scrollHeight-outer.clientHeight)/2);
+  mobilePlanNeedsCenter=false;
+ }
+ // Desktop's whole-plan view retains exactly the same fit/scroll behaviour.
+ if(!mobile&&whole&&zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
  updatePlanZoomLabel();
 }
 let planLayoutFrame=0;
@@ -1306,18 +1345,25 @@ function queuePlanLayout(){
  }
 })();
 function updatePlanZoomLabel(){
- const label=$('zoomLabel'),whole=!desktopPlanView()||desktopFitWhole;
- const text=zoom===1?(whole?'Fit':'Width'):Math.round(zoom*100)+'%';
- const title=whole?'100% fits the whole drawing to the screen':'100% fills the available drawing width';
+ const label=$('zoomLabel'),mobile=!desktopPlanView();
+ const text=mobile?(mobilePlanWhole?'Fit':Math.abs(zoom-1)<.001?'Fill':Math.round(zoom*100)+'%'):(zoom===1?(desktopFitWhole?'Fit':'Width'):Math.round(zoom*100)+'%');
+ const title=mobile?'Pinch to zoom, drag to pan':desktopFitWhole?'100% fits the whole drawing to the screen':'100% fills the available drawing width';
  if(label.textContent!==text)label.textContent=text;
  if(label.title!==title)label.title=title;
- if(desktopPlanView())updateDesktopPlanFit();
+ if(!mobile)updateDesktopPlanFit();
+ else{
+  const fit=$('mobilePlanFit'),atFill=!mobilePlanWhole&&Math.abs(zoom-1)<.001;
+  const action=atFill?'Fit whole':'Fill screen';
+  if(fit.textContent!==action)fit.textContent=action;
+  fit.setAttribute('aria-label',atFill?'Fit whole plan':'Fill screen with plan');
+  fit.title=atFill?'Fit whole plan':'Fill screen with plan';
+ }
 }
 function render(){
  if(!project)return;
  const image=$('baseImage'),source=project.image||'';
  if(image.getAttribute('src')!==source){if(source)image.setAttribute('src',source);else image.removeAttribute('src')}
- $('stage').style.display=source?'block':'none';$('emptyImage').style.display=source?'none':'block';
+ $('stage').style.display=source?'block':'none';$('emptyImage').style.display=source?'none':'block';$('mobilePlanFit').hidden=!source;
  updatePlanZoomLabel();
  queuePlanLayout();
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
@@ -1722,7 +1768,7 @@ function eraseMarkup(event){
  project.marks.splice(index,1);drawMarks();scheduleSave();
  $('toolHint').textContent='Markup removed. Tap another mark to erase it, or choose a different tool.';
 }
-function syncDrawingTouchAction(){const canvas=$('stage');if(canvas)canvas.style.touchAction=['pen','arrow','rect','circle'].includes(tool)?'none':'pan-x pan-y'}
+function syncDrawingTouchAction(){const canvas=$('stage');if(canvas)canvas.style.touchAction=!desktopPlanView()||['pen','arrow','rect','circle'].includes(tool)?'none':'pan-x pan-y'}
 stage.addEventListener('pointerdown',event=>{
  if(!project?.image||event.target.closest('button'))return;
  if(tool==='erase'){
@@ -1774,8 +1820,105 @@ function drawMarks(){const svg=$('drawing');svg.replaceChildren();for(const mark
  }}
 $('undoDrawing').onclick=()=>{if(window.UCMapPeople?.isRestricted())return;project.marks.pop();drawMarks();scheduleSave()};
 $('clearDrawing').onclick=()=>{if(window.UCMapPeople?.isRestricted())return;if(project.marks.length&&confirm('Clear all annotations from this project?')){project.marks=[];drawMarks();scheduleSave()}};
-$('zoomIn').onclick=()=>{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()};
-$('zoomOut').onclick=()=>{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()};
+// Zoom about a screen point instead of changing pin or markup coordinates.
+function mobilePlanAnchor(point){
+ const rect=$('stage').getBoundingClientRect();
+ return {x:Math.max(0,Math.min(1,(point.x-rect.left)/Math.max(1,rect.width))),y:Math.max(0,Math.min(1,(point.y-rect.top)/Math.max(1,rect.height)))};
+}
+function mobilePlanCenter(){
+ const rect=$('stageOuter').getBoundingClientRect();
+ return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+}
+function applyMobilePlanZoom(value,anchor,point){
+ if(desktopPlanView()||!mobilePlanMetrics||!openedPlanId)return;
+ const outer=$('stageOuter'),canvas=$('stage');
+ zoom=Math.max(mobilePlanMetrics.minZoom,Math.min(4,value));
+ mobilePlanWhole=zoom<=mobilePlanMetrics.minZoom+.0001&&mobilePlanMetrics.minZoom<.999;
+ mobilePlanNeedsCenter=false;
+ layoutPlanViewport();
+ if(anchor&&point){
+  const rect=canvas.getBoundingClientRect();
+  outer.scrollLeft+=rect.left+rect.width*anchor.x-point.x;
+  outer.scrollTop+=rect.top+rect.height*anchor.y-point.y;
+ }
+}
+$('mobilePlanFit').onclick=()=>{
+ if(!mobilePlanMetrics||desktopPlanView())return;
+ const atFill=!mobilePlanWhole&&Math.abs(zoom-1)<.001;
+ mobilePlanWhole=atFill;zoom=atFill?mobilePlanMetrics.minZoom:1;mobilePlanNeedsCenter=true;layoutPlanViewport();
+};
+(function setupMobilePlanGestures(){
+ const outer=$('stageOuter'),canvas=$('stage'),contacts=new Map();
+ let mode=null,gesture=null,suppressClickUntil=0,gesturePlan=null;
+ const drawingTool=()=>['pen','arrow','rect','circle'].includes(tool);
+ const point=e=>({x:e.clientX,y:e.clientY});
+ const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const distance=(a,b)=>Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+ function capture(id){try{outer.setPointerCapture(id)}catch(_){}}
+ function stop(e){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
+ function cancelEditing(){
+  // Never commit a pin, move, erase or markup from a navigation gesture.
+  pendingTouchPin=null;pendingErase=null;pointerStart=null;
+  if(working){working=null;drawMarks()}
+  if(movingPin){movingPin=null;renderPins()}
+ }
+ function startPinch(){
+  cancelEditing();mode='pinch';
+  const [a,b]=Array.from(contacts.values()).map(c=>c.point),center=midpoint(a,b);
+  gesture={distance:distance(a,b),zoom,anchor:mobilePlanAnchor(center)};
+  for(const id of contacts.keys())capture(id);
+ }
+ function startPan(contact){
+  cancelEditing();mode='pan';gesture={start:{...contact.point},left:outer.scrollLeft,top:outer.scrollTop};
+  for(const id of contacts.keys())capture(id);
+ }
+ function reset(){contacts.clear();mode=null;gesture=null;gesturePlan=null}
+ outer.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||desktopPlanView()||!project?.image||!openedPlanId)return;
+  if(gesturePlan!==openedPlanId){reset();gesturePlan=openedPlanId}
+  if(!contacts.size)suppressClickUntil=0;
+  const p=point(e);
+  contacts.set(e.pointerId,{point:p,start:p,pan:!drawingTool()&&!(tool==='move'&&e.target.closest?.('.pin'))});
+  if(contacts.size>=2){if(contacts.size===2)startPinch();else capture(e.pointerId);stop(e)}
+ },{capture:true,passive:false});
+ outer.addEventListener('pointermove',e=>{
+  const contact=contacts.get(e.pointerId);if(!contact)return;
+  contact.point=point(e);
+  if(mode==='pinch'&&contacts.size>=2){
+   const [a,b]=Array.from(contacts.values()).map(c=>c.point);
+   const center=midpoint(a,b);
+   applyMobilePlanZoom(gesture.zoom*distance(a,b)/gesture.distance,gesture.anchor,center);stop(e);return;
+  }
+  if(!mode&&contact.pan&&distance(contact.start,contact.point)>9){startPan({...contact,point:contact.start})}
+  if(mode==='pan'){
+   outer.scrollLeft=gesture.left+gesture.start.x-contact.point.x;outer.scrollTop=gesture.top+gesture.start.y-contact.point.y;stop(e);
+  }
+ },{capture:true,passive:false});
+ function finish(e){
+  if(!contacts.has(e.pointerId))return;
+  const navigated=!!mode;contacts.delete(e.pointerId);
+  if(navigated){
+   stop(e);suppressClickUntil=performance.now()+420;
+   if(outer.hasPointerCapture(e.pointerId))try{outer.releasePointerCapture(e.pointerId)}catch(_){}
+   if(contacts.size>=2)startPinch();
+   else if(contacts.size===1)startPan(contacts.values().next().value);
+   else reset();
+  }else if(!contacts.size)reset();
+ }
+ outer.addEventListener('pointerup',finish,{capture:true,passive:false});
+ outer.addEventListener('pointercancel',finish,{capture:true,passive:false});
+ outer.addEventListener('click',e=>{if(!desktopPlanView()&&(mode||performance.now()<suppressClickUntil))stop(e)},true);
+ // Safari's page-zoom gesture fallback is scoped to the active map only.
+ for(const type of ['gesturestart','gesturechange','gestureend'])outer.addEventListener(type,e=>{if(!desktopPlanView()&&project?.image&&e.cancelable)e.preventDefault()},{passive:false});
+})();
+$('zoomIn').onclick=()=>{
+ if(!desktopPlanView()&&mobilePlanMetrics){const point=mobilePlanCenter();applyMobilePlanZoom(zoom*1.25,mobilePlanAnchor(point),point)}
+ else{zoom=Math.min(3,Math.round((zoom+.25)*100)/100);render()}
+};
+$('zoomOut').onclick=()=>{
+ if(!desktopPlanView()&&mobilePlanMetrics){const point=mobilePlanCenter();applyMobilePlanZoom(zoom/1.25,mobilePlanAnchor(point),point)}
+ else{zoom=Math.max(.5,Math.round((zoom-.25)*100)/100);render()}
+};
 $('imageUpload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(project.image&&!confirm('Replace the image? Existing pins will retain their relative positions.'))return;try{project.image=await resizeImage(f);render();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
 for(const id of ['projectTitle','client','site','service','projectStatus','projectCode','projectTimezone','projectMeasurement','projectCurrency','projectWorkDays','projectNotes'])$(id).addEventListener('input',()=>{if(!project)return;const value=$(id).value;if(id==='projectTitle'&&!value.trim())return;project[id==='projectTitle'?'title':id]=value;if(id==='service'&&openedPlanId)renderDetail();if(['projectTitle','client','site'].includes(id))showWorkspaceHeader();scheduleSave()});
 $('projectTitle').addEventListener('blur',()=>{if(project&&!$('projectTitle').value.trim())$('projectTitle').value=project.title||'Untitled project'});
