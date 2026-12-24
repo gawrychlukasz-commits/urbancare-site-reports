@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let activeProject=null,loaded=false,viewerRole="none",inviteTarget=null;
+let activeProject=null,loaded=false,viewerRole="none",inviteTarget=null,clientShare=null;
 const role=()=>window.UCMapCloud?.role(activeProject)||"none";
 const canManage=()=>window.UCMapCloud?.canAdmin(activeProject)||false;
 function node(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el}
@@ -39,6 +39,7 @@ function updatePermissions(){
  const move=$("moveSelectedTaskPin");if(move){const allowed=!restricted||(client&&typeof canMoveTask==="function"&&canMoveTask(typeof selectedTask==="function"?selectedTask():null));move.disabled=!allowed;move.classList.toggle("hidden",!allowed)}
  for(const id of ["undoDrawing","clearDrawing"])if($(id))$(id).disabled=!!restricted;
  $("peopleAddBtn")?.classList.toggle("hidden",!canManage());
+ $("peopleChangePassword")?.classList.toggle("hidden",client);
  const label=$("peopleRoleNotice");
  if(label)label.textContent=client?"Client access — submit maintenance requests, move your own new pins before review, add photos and comments, and download published reports. Existing work is read-only.":restricted?"User access — add new tasks, photos, comments and reports. Existing records are read-only.":"Admin access — manage this project's work and assigned people.";
 }
@@ -46,24 +47,54 @@ async function request(action,params={}){
  if(!activeProject)throw Error("Open a project first");
  return window.UCMapCloud.callUserAdmin({action,projectId:activeProject,...params});
 }
-function credentials(email,password,message,invitationProject=null){
+function clientAccessUrl(projectId,userId){
+ const url=new URL("https://reports.urbancare.au/client-access.html");url.searchParams.set("project",projectId);url.searchParams.set("member",userId);return url.toString();
+}
+function whatsAppNumber(phone){
+ const raw=String(phone||"").trim();let digits=raw.replace(/\D/g,"");
+ if(/^0[2-478]\d{8}$/.test(digits))digits="61"+digits.slice(1);
+ else if(raw.startsWith("00"))digits=digits.slice(2);
+ if(!/^[1-9]\d{7,14}$/.test(digits))return "";
+ return digits;
+}
+function copyClientLink(projectId,userId,feedback){
+ const link=clientAccessUrl(projectId,userId);
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(link).then(()=>{if(feedback)feedback.textContent="Client access link copied.";else status("Client access link copied.")}).catch(()=>prompt("Copy this client access link:",link))}
+ else prompt("Copy this client access link:",link);
+}
+function shareClientWhatsApp(projectId,userId,phone,name,title){
+ const link=clientAccessUrl(projectId,userId);
+ const text="Hi "+(name||"there")+", here is your URBANCARE property maintenance portal for "+(title||"your property")+". You can submit requests, add photos and comments, and view previous work.\n\n"+link+"\n\nOn your first visit, request a one-time verification code via email. No password is required. Pin this link in our conversation for future access.";
+ const digits=whatsAppNumber(phone);
+ const target="https://wa.me/"+digits+"?text="+encodeURIComponent(text);
+ const a=document.createElement("a");a.href=target;a.target="_blank";a.rel="noopener noreferrer";document.body.append(a);a.click();a.remove();
+}
+function credentials(email,password,message,invitationProject=null,member=null){
  const dialog=$("peopleCredentials");if(!dialog)return;
  $("peopleCredentialEmail").textContent=email;
+ const linkedClient=member?.role==="client"&&invitationProject&&member.userId;
+ clientShare=linkedClient?{projectId:invitationProject,userId:member.userId,phone:member.phone,name:member.name,title:typeof project!=="undefined"?project?.title:"your property"}:null;
+ $("peoplePasswordSection").classList.toggle("hidden",!!linkedClient);
+ $("peopleCredentialNote").classList.toggle("hidden",!!linkedClient);
+ $("peopleClientLinkSection").classList.toggle("hidden",!linkedClient);
+ $("peopleCopyClientLink").classList.toggle("hidden",!linkedClient);
+ $("peopleShareWhatsApp").classList.toggle("hidden",!linkedClient);
+ $("peopleClientLink").value=linkedClient?clientAccessUrl(invitationProject,member.userId):"";
  $("peopleCredentialPassword").textContent=password||"Existing user — no new password was generated.";
  $("peopleCredentialPassword").dataset.secret=password||"";
- $("peopleCredentialHint").textContent=invitationProject?"Account created or assigned. Send the user their private invitation email when you are ready.":(message||"Copy the temporary password now. It is never saved or displayed again.");
- inviteTarget=invitationProject?{projectId:invitationProject,email}:null;
+ $("peopleCredentialHint").textContent=linkedClient?"Client access is ready. Copy the permanent link or share it in WhatsApp. The client verifies their registered email on the first visit; no password is required.":invitationProject?"Account created or assigned. Send the user their private invitation email when you are ready.":(message||"Copy the temporary password now. It is never saved or displayed again.");
+ inviteTarget=invitationProject?{projectId:invitationProject,email,...(member?.userId?{userId:member.userId}:{})}:null;
  $("peopleSendInvitation").classList.toggle("hidden",!inviteTarget);
  $("peopleSendInvitation").disabled=false;
  $("peopleSendInvitation").textContent="Send invitation email";
  $("peopleInvitationStatus").textContent="";
- $("peopleCopyCredentials").classList.toggle("hidden",!password);
+ $("peopleCopyCredentials").classList.toggle("hidden",!password||!!linkedClient);
  dialog.classList.remove("hidden");
 }
 function closeCredentials(){
  $("peopleCredentialPassword").textContent="";
  $("peopleCredentialPassword").dataset.secret="";
- inviteTarget=null;
+ inviteTarget=null;clientShare=null;$("peopleClientLink").value="";
  $("peopleInvitationStatus").textContent="";
  $("peopleCredentials").classList.add("hidden");
 }
@@ -115,6 +146,9 @@ async function loadPeople(){
    roleHolder.append(roleBadge);
    const actions=node("div",undefined,"people-member-actions");
    if(m.role!=="owner"&&result.canManage){
+    if(m.role==="client"){
+     actions.append(btn("Copy link",()=>copyClientLink(current.id,m.user_id),"btn outline people-mini"),btn("WhatsApp",()=>shareClientWhatsApp(current.id,m.user_id,m.phone,m.full_name,current.title),"btn outline people-mini"));
+    }
     if(result.canGrantAdmin||["user","client"].includes(m.role)){
      const inviteButton=btn("Send invitation",()=>sendInvitation({projectId:current.id,userId:m.user_id},inviteButton,null),"btn outline people-mini");
      actions.append(inviteButton);
@@ -128,7 +162,7 @@ async function loadPeople(){
      };
      actions.append(select);
     }
-    if(result.canGrantAdmin){
+    if(result.canGrantAdmin&&m.role!=="client"){
      actions.append(btn("Reset password",async()=>{
       if(!confirm("Reset the sign-in password for "+m.email+"? This changes their password across every URBANCARE project, not just this one."))return;
       try{const x=await request("reset",{userId:m.user_id});credentials(m.email,x.temporaryPassword,x.message)}catch(e){alert(e.message)}
@@ -170,7 +204,7 @@ async function addUser(e){
   const result=await window.UCMapCloud.callUserAdmin({action:"create",projectId:invitationProject,...payload});
   $("peopleAddDialog").classList.add("hidden");
   await loadPeople();
-  credentials(result.email,result.temporaryPassword,result.message,invitationProject);
+  credentials(result.email,result.temporaryPassword,result.message,invitationProject,{userId:result.userId,role:result.role,name:result.name,phone:result.phone||payload.phone});
  }catch(e){error.textContent=e.message}finally{submit.disabled=false}
 }
 async function ownPassword(e){
@@ -190,6 +224,8 @@ function setup(){
  $("peopleCancelAdd")?.addEventListener("click",()=>$("peopleAddDialog").classList.add("hidden"));
  $("peopleCloseCredentials")?.addEventListener("click",closeCredentials);
  $("peopleSendInvitation")?.addEventListener("click",()=>{if(inviteTarget)void sendInvitation({...inviteTarget},$("peopleSendInvitation"),$("peopleInvitationStatus"))});
+ $("peopleCopyClientLink")?.addEventListener("click",()=>{if(clientShare)copyClientLink(clientShare.projectId,clientShare.userId,$("peopleInvitationStatus"))});
+ $("peopleShareWhatsApp")?.addEventListener("click",()=>{if(clientShare)shareClientWhatsApp(clientShare.projectId,clientShare.userId,clientShare.phone,clientShare.name,clientShare.title)});
  $("peopleCopyCredentials")?.addEventListener("click",()=>{
   const secret=$("peopleCredentialPassword").dataset.secret;
   if(!secret)return;

@@ -1430,11 +1430,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client1" defer></script><script src="./map-cloud-sync.js?v=20261224-client1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
-  <p class="muted">Enter their details and choose access for this project only. A new account receives a one-time temporary password.</p>
+  <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>
   <label for="peopleNewName">Name</label><input id="peopleNewName" required maxlength="140" autocomplete="off" placeholder="Full name">
   <label for="peopleNewEmail">Email address</label><input type="email" id="peopleNewEmail" required maxlength="254" autocomplete="off" placeholder="name@example.com">
   <label for="peopleNewPhone">Phone (optional)</label><input id="peopleNewPhone" type="tel" maxlength="40" autocomplete="off" placeholder="04…">
-  <label for="peopleNewRole">Project access</label><select id="peopleNewRole"><option value="user">User — add tasks, photos, comments and reports</option><option value="client">Client — requests, comments, photos and work history</option><option value="admin">Admin — manage and edit project</option></select>
+  <label for="peopleNewRole">Project access</label><select id="peopleNewRole"><option value="user">User — add tasks, photos, comments and reports</option><option value="client">Client — passwordless portal access, requests and work history</option><option value="admin">Admin — manage and edit project</option></select>
   <p class="muted" style="font-size:12px">Clients can submit maintenance requests and move their own new pins until review. Users and Clients cannot edit or delete existing work. Only the owner can grant Admin access.</p>
   <p id="peopleAddError" class="people-error" role="alert"></p>
   <button class="btn" id="peopleSubmitBtn" type="submit">Create / assign account</button>
@@ -1445,10 +1445,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
   <h2 id="peopleCredentialHeading">Account access</h2>
   <p id="peopleCredentialHint" class="muted"></p>
   <label>Login email</label><div id="peopleCredentialEmail" class="people-secret"></div>
-  <label>Temporary password</label><div id="peopleCredentialPassword" class="people-secret" style="word-break:break-all"></div>
-  <p class="muted" style="font-size:13px">The temporary password is a manual fallback and will not be shown again. The invitation email contains a private password setup link, not the temporary password.</p>
+  <div id="peoplePasswordSection"><label>Temporary password</label><div id="peopleCredentialPassword" class="people-secret" style="word-break:break-all"></div></div><div id="peopleClientLinkSection" class="hidden"><label for="peopleClientLink">Client access link</label><input id="peopleClientLink" type="url" readonly style="font-size:12px;min-height:44px" onclick="this.select()"><p class="muted" style="font-size:12px;margin-top:8px">Save this link in your WhatsApp conversation. It does not contain a password or authentication token.</p></div>
+  <p id="peopleCredentialNote" class="muted" style="font-size:13px">The temporary password is a manual fallback and will not be shown again. The invitation email contains a private password setup link, not the temporary password.</p>
   <p id="peopleInvitationStatus" role="status" class="people-error" aria-live="polite" style="min-height:1em;margin:0"></p>
-  <div class="people-dialog-buttons" style="flex-wrap:wrap"><button id="peopleSendInvitation" class="btn hidden" type="button">Send invitation email</button><button id="peopleCopyCredentials" class="btn outline" type="button">Copy login details</button><button id="peopleCloseCredentials" class="btn outline" type="button">Done</button></div>
+  <div class="people-dialog-buttons" style="flex-wrap:wrap"><button id="peopleCopyClientLink" class="btn hidden" type="button">Copy client access link</button><button id="peopleShareWhatsApp" class="btn outline hidden" type="button">Share via WhatsApp</button><button id="peopleSendInvitation" class="btn hidden" type="button">Send invitation email</button><button id="peopleCopyCredentials" class="btn outline" type="button">Copy login details</button><button id="peopleCloseCredentials" class="btn outline" type="button">Done</button></div>
  </div>
 </div>
 <div class="people-overlay hidden" id="peopleOwnPasswordDialog" role="dialog" aria-modal="true" aria-labelledby="peopleOwnPasswordHeading">
@@ -1459,4 +1459,4 @@ document.addEventListener('DOMContentLoaded',async()=>{
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261224-client1" defer></script></body></html>
+</div><script src="./map-people.js?v=20261224-passwordless1" defer></script></body></html>

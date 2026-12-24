@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>URBANCARE | Client access</title>
+<style>
+:root{color-scheme:light;--ink:#151515;--lime:#d8ff00;--line:#d9d9d3;--muted:#66665f}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f5f5f2;font:16px/1.5 Arial,Helvetica,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}main{width:min(100%,470px);background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 12px 48px #00000009}.brand{background:var(--ink);border-top:6px solid var(--lime);padding:25px 30px;color:white}.brand strong{display:block;font-size:30px;line-height:1.1;letter-spacing:-1.8px;font-weight:800}.brand small{display:block;font-size:10px;letter-spacing:1.3px;color:var(--lime);margin-top:6px}.content{padding:30px}h1{margin:0 0 14px;font-size:29px;line-height:1.15;letter-spacing:-.9px}p{color:var(--muted);margin:0 0 15px;font-size:14px;line-height:1.6}.btn{display:block;width:100%;padding:13px 18px;min-height:48px;background:#151515;color:#fff;text-align:center;cursor:pointer;border:1px solid #151515;border-radius:28px;font:600 15px Arial;text-decoration:none;margin-top:12px}.btn.lime{background:var(--lime);color:var(--ink)}.btn.outline{background:#fff;color:var(--ink)}.btn:disabled{opacity:.5;cursor:not-allowed}label{font-weight:600;font-size:13px;display:block;margin-bottom:6px}input{width:100%;min-height:54px;border:1px solid #aaa;border-radius:7px;font-size:24px;letter-spacing:5px;text-align:center;padding:12px;color:#151515;background:white}input:focus,button:focus-visible,a:focus-visible{outline:2px solid #728800;outline-offset:3px}.note{border-left:4px solid var(--lime);background:#f6f7eb;padding:12px 14px;margin:18px 0;font-size:12px;color:#56594c;line-height:1.5}.status{min-height:20px;font-size:13px;color:#56564f;margin-top:14px;white-space:pre-line}.status.error{color:#ab231b}.status.success{color:#1c6a42}.foot{border-top:1px solid var(--line);padding:14px 24px;color:#666;font-size:11px;text-align:center}.foot a{color:#151515}.help{font-size:12px;text-align:center;margin:15px 0 0}.help a{color:#151515}[hidden]{display:none!important}@media(max-width:420px){body{padding:14px}.content{padding:22px}.brand{padding:22px}h1{font-size:26px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" defer></script>
+</head>
+<body>
+<main>
+<div class="brand"><strong>URBANCARE</strong><small>EXTERIOR PROPERTY CARE</small></div>
+<div class="content">
+<h1 id="heading">Opening your property portal…</h1>
+<p id="description">Checking your client access.</p>
+<div id="requestPanel" hidden>
+<button type="button" class="btn lime" id="sendCode">Send verification code</button>
+<div class="note">No password is needed. After verifying your email, you can reopen the same link from WhatsApp on this device as long as your sign-in remains active.</div>
+</div>
+<form id="verifyForm" hidden>
+<label for="otp">One-time verification code</label>
+<input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="••••••" aria-describedby="description">
+<button type="submit" id="verifyCode" class="btn lime">Open property portal</button>
+<button type="button" id="resendCode" class="btn outline">Send a new code</button>
+<p class="help">Check your inbox and junk folder. The code is sent to your registered email.</p>
+</form>
+<div id="switchPanel" hidden>
+<button type="button" class="btn lime" id="switchAccount">Switch to client access</button>
+<a class="btn outline" href="./map-tasks.html">Open my current account</a>
+</div>
+<div id="unavailablePanel" hidden><a class="btn outline" href="./map-tasks.html">Open Map &amp; Tasks</a></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</div>
+<div class="foot">Need help? <a href="mailto:service@urbancare.au">service@urbancare.au</a></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded",async()=>{
+ const $=id=>document.getElementById(id);
+ const params=new URLSearchParams(location.search),projectId=params.get("project"),memberId=params.get("member");
+ const valid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ const URL="https://ysztlxvekbnqoikkvuii.supabase.co",KEY="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
+ const storeKey="uc-client-code:"+projectId+":"+memberId;
+ let client=null,challenge=null,busy=false,timer=null;
+ function status(text,kind=""){const el=$("status");el.textContent=text;el.className="status"+(kind?" "+kind:"")}
+ function panels(name){for(const id of ["requestPanel","verifyForm","switchPanel","unavailablePanel"])$(id).hidden=id!==name}
+ function heading(title,description){$("heading").textContent=title;$("description").textContent=description}
+ function getSaved(){try{const c=JSON.parse(sessionStorage.getItem(storeKey)||"null");return c&&valid(c.id)&&c.expiresAt>Date.now()?c:null}catch(e){return null}}
+ function remember(c){challenge=c;try{if(c)sessionStorage.setItem(storeKey,JSON.stringify(c));else sessionStorage.removeItem(storeKey)}catch(e){}}
+ function buttons(){const secs=Math.max(0,Math.ceil(((challenge?.resendAt||0)-Date.now())/1000));$("sendCode").disabled=busy;$("verifyCode").disabled=busy;$("resendCode").disabled=busy||secs>0;$("resendCode").textContent=secs>0?"Send a new code in "+secs+"s":"Send a new code";$("switchAccount").disabled=busy}
+ function lock(v){busy=v;buttons()}
+ function showRequest(){heading("Open your property portal","Request a one-time code sent to the email address registered with URBANCARE.");panels("requestPanel");status("");buttons()}
+ function showCode(){heading("Check your email","Enter the one-time code to open your assigned property. The code is valid for up to 10 minutes.");panels("verifyForm");status("");buttons();$("otp").focus()}
+ function unavailable(message){heading("Client access unavailable","Contact URBANCARE for a current access link.");panels("unavailablePanel");status(message,"error")}
+ async function call(action,fields={}){
+  const response=await fetch(URL+"/functions/v1/map-client-login",{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({action,projectId,memberId,...fields})});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok||!body.ok)throw Error(body.error||"Could not connect to the verification service. Please try again.");
+  return body;
+ }
+ async function openProperty(user){
+  if(!user||user.id!==memberId)return false;
+  const {data,error}=await client.from("map_project_members").select("project_id,role").eq("project_id",projectId).eq("user_id",memberId).eq("role","client").maybeSingle();
+  if(error)throw Error("Could not check your project access. Refresh and try again.");
+  if(!data){unavailable("Your Client access to this property has been removed or changed.");return false}
+  remember(null);clearInterval(timer);heading("Opening your property portal…","You're signed in.");panels("");status("Opening your project…","success");
+  location.replace("./map-tasks.html?project="+encodeURIComponent(projectId));return true;
+ }
+ async function send(){
+  if(busy)return;lock(true);status("Sending your code…");
+  try{
+   const result=await call("request");
+   if(!valid(result.challengeId))throw Error("Email verification could not be activated.");
+   remember({id:result.challengeId,expiresAt:Date.now()+Math.min(600,Number(result.expiresIn)||600)*1000,resendAt:Date.now()+120000});
+   $("otp").value="";showCode();status("Verification email sent.","success");
+  }catch(e){status(e.message,"error")}finally{lock(false)}
+ }
+ $("sendCode").onclick=send;$("resendCode").onclick=send;
+ $("verifyForm").onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const code=$("otp").value.trim();
+  if(!/^\d{6,10}$/.test(code)){status("Enter the verification code from your email.","error");return}
+  if(!challenge||Date.now()>=challenge.expiresAt){status("This code has expired. Request a new code.","error");return}
+  lock(true);status("Verifying your code…");
+  try{
+   const result=await call("verify",{challengeId:challenge.id,code});
+   if(!result.access_token||!result.refresh_token)throw Error("Sign-in could not be confirmed. Request a new code.");
+   const {data,error}=await client.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
+   if(error||data?.user?.id!==memberId)throw Error("Sign-in could not be completed. Request a new code.");
+   $("otp").value="";await openProperty(data.user);
+  }catch(e){status(e.message,"error")}finally{lock(false)}
+ };
+ $("switchAccount").onclick=async()=>{
+  if(busy)return;lock(true);
+  try{const {error}=await client.auth.signOut({scope:"local"});if(error)throw error;remember(null);showRequest()}
+  catch(e){status("Could not switch accounts. Open Map & Tasks and sign out first.","error")}finally{lock(false)}
+ };
+ if(!valid(projectId)||!valid(memberId)){unavailable("The link is missing or invalid.");return}
+ if(!window.supabase?.createClient){unavailable("The sign-in service did not load. Refresh this page.");return}
+ client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+ timer=setInterval(buttons,1000);
+ try{
+  const {data:session}=await client.auth.getSession();
+  if(session?.session){
+   const {data,error}=await client.auth.getUser();
+   if(error)throw Error("Could not check your sign-in. Refresh this page or open Map & Tasks.");
+   if(data?.user){
+    if(data.user.id===memberId){await openProperty(data.user);return}
+    heading("Switch account?","This browser is signed in to another URBANCARE account. Switch to use the client’s link, or continue with your current account.");
+    panels("switchPanel");buttons();return;
+   }
+  }
+  challenge=getSaved();if(challenge)showCode();else showRequest();
+ }catch(e){unavailable(e.message)}
+},{once:true});
+</script>
+</body>
+</html>

@@ -26,6 +26,13 @@ function makeMail(project,member,link) {
  const html=`<!doctype html><html><body style="margin:0;background:#f5f5f2;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#121212"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:auto;background:#fff;border:1px solid #e2e2dc;border-radius:10px"><tr><td style="background:#141414;color:white;padding:25px 30px;border-top:6px solid #d9ff00"><div style="font-size:28px;font-weight:800;letter-spacing:-1px">URBANCARE</div><div style="font-size:11px;color:#d9ff00;letter-spacing:1px;margin-top:4px">EXTERIOR PROPERTY CARE</div></td></tr><tr><td style="padding:30px"><h1 style="font-size:25px;margin:0 0 16px">You're invited to a project</h1><p>Hi ${escapeHtml(name)},</p><p>You have been assigned access to URBANCARE Map &amp; Tasks.</p><div style="background:#f4f4f0;padding:16px;border-left:4px solid #d9ff00;margin:20px 0"><div style="font-size:11px;color:#5d5d5d;font-weight:bold">PROJECT</div><div style="font-size:18px;font-weight:bold;margin:5px 0 15px">${escapeHtml(title)}</div><div style="font-size:11px;color:#5d5d5d;font-weight:bold">ACCESS</div><div style="font-size:15px;margin-top:5px"><strong>${access}</strong> — ${description}</div></div><p>New to URBANCARE? Choose your password using this private, single-use link.</p><p style="margin:26px 0"><a style="display:inline-block;padding:13px 22px;color:#141414;background:#d9ff00;border-radius:6px;text-decoration:none;font-weight:bold" href="${escapeHtml(link)}">Set your password</a></p><p style="font-size:13px;color:#555">Already have a URBANCARE account? <a href="${APP}" style="color:#151515">Sign in with your existing password.</a> Setting a new password changes your URBANCARE account password across its websites.</p><p style="font-size:13px;color:#555">If you were not expecting this invitation, contact <a href="mailto:${SENDER}" style="color:#151515">${SENDER}</a>.</p></td></tr><tr><td style="padding:16px 30px;border-top:1px solid #e2e2dc;color:#606060;font-size:12px">URBANCARE &nbsp;|&nbsp; Exterior Property Care</td></tr></table></body></html>`;
  return {subject,text,html};
 }
+function makeClientMail(project,member,link){
+ const name=member.full_name||"there",title=project.title||"Your property";
+ const subject="URBANCARE | Your property maintenance portal";
+ const text="Hi "+name+",\n\nYou now have Client access to "+title+" in the URBANCARE property maintenance portal.\n\nOpen your personal project link: "+link+"\n\nOn your first visit, request a one-time email code and enter it to sign in. No password is needed. Keep this link for future visits.\n\nYou can submit requests, add photos and comments, and view your property’s work history. Access is limited to your assigned projects.\n\nURBANCARE | Exterior Property Care\n"+SENDER;
+ const html='<div style="background:#f5f5f2;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#121212"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #ddd;border-radius:10px;overflow:hidden"><div style="background:#141414;color:white;padding:25px 30px;border-top:6px solid #d9ff00"><div style="font-size:28px;font-weight:800;letter-spacing:-1px">URBANCARE</div><div style="font-size:11px;color:#d9ff00;letter-spacing:1px;margin-top:4px">EXTERIOR PROPERTY CARE</div></div><div style="padding:30px"><h1 style="font-size:25px;margin:0 0 16px">Your property maintenance portal</h1><p>Hi '+escapeHtml(name)+',</p><p>You have Client access to <strong>'+escapeHtml(title)+'</strong>.</p><p>Submit maintenance and cleaning requests, add photos and comments, and view your work history.</p><div style="margin:22px 0"><a style="display:inline-block;padding:13px 22px;color:#141414;background:#d9ff00;border-radius:6px;text-decoration:none;font-weight:bold" href="'+escapeHtml(link)+'">Open your property portal</a></div><p>No password is required. On your first visit, request a one-time email code to verify your account. Save this link for future visits.</p><p style="font-size:13px;color:#555">Need help? '+SENDER+'</p></div></div></div>';
+ return {subject,text,html};
+}
 async function deliver(transport,email,mail,attemptId){
  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+transport.key,"Content-Type":"application/json","Idempotency-Key":attemptId},body:JSON.stringify({from:"URBANCARE <"+SENDER+">",to:[email],subject:mail.subject,html:mail.html,text:mail.text}),signal:AbortSignal.timeout(15000)});
  if(!response.ok){
@@ -90,12 +97,19 @@ Deno.serve(async req=>{
   const {data:claim,error:claimError}=await admin.from("map_project_members").update({invitation_attempt_at:now.toISOString()}).eq("project_id",projectId).eq("user_id",target.user_id).or("invitation_attempt_at.is.null,invitation_attempt_at.lt."+cutoff).select("user_id").maybeSingle();
   if(claimError)return reply(503,{error:"Unable to reserve email delivery. Try again later."});
   if(!claim)return reply(429,{error:"An invitation was requested recently. Wait two minutes before trying again."});
-  // The recovery token is returned only to the backend and emailed solely to the account's own address.
-  const {data:linkData,error:linkError}=await admin.auth.admin.generateLink({type:"recovery",email});
-  const hash=linkData?.properties?.hashed_token;
-  if(linkError||!hash||linkData?.user?.id!==target.user_id){console.error("invitation-link-failed",linkError?.code||"identity");return reply(502,{error:"Could not create the private password setup link. Try again in two minutes."});}
-  const link=SETUP+"#token="+encodeURIComponent(hash);
-  const mail=makeMail(project,target,link);
+  let mail;
+  if(target.role==="client"){
+   // The durable URL identifies the assigned project and member, but grants no authentication.
+   const link=ORIGIN+"/client-access.html?project="+encodeURIComponent(projectId)+"&member="+encodeURIComponent(target.user_id);
+   mail=makeClientMail(project,target,link);
+  }else{
+   // Existing Admin/User invitation and password setup remain unchanged.
+   const {data:linkData,error:linkError}=await admin.auth.admin.generateLink({type:"recovery",email});
+   const hash=linkData?.properties?.hashed_token;
+   if(linkError||!hash||linkData?.user?.id!==target.user_id){console.error("invitation-link-failed",linkError?.code||"identity");return reply(502,{error:"Could not create the private password setup link. Try again in two minutes."});}
+   const link=SETUP+"#token="+encodeURIComponent(hash);
+   mail=makeMail(project,target,link);
+  }
   try{await deliver(transport,email,mail,"uc-invite-"+projectId+"-"+target.user_id+"-"+now.getTime())}
   catch(err){return reply(502,{error:err instanceof Error?err.message:"Email delivery not confirmed. Wait before retrying."})}
   const sentAt=new Date().toISOString();

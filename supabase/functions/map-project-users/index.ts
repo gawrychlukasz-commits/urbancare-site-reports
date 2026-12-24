@@ -55,9 +55,9 @@ Deno.serve(async req=>{
   if(!name)return reply(400,{error:"Enter the person's name"},headers);
   if(role==="admin"&&!isOwner)return reply(403,{error:"Only the project owner can grant Admin access"},headers);
   if(email===session.user.email?.toLowerCase())return reply(400,{error:"You already have access to this project"},headers);
-  const password=temporary();
+  const password=role==="client"?null:temporary();
   let id:string|undefined,created=false;
-  const {data:newUser,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{name}});
+  const {data:newUser,error:createError}=await admin.auth.admin.createUser({email,...(password?{password}:{}),email_confirm:true,user_metadata:{name}});
   if(!createError&&newUser?.user){id=newUser.user.id;created=true}
   else{
    // Existing sign-in identities can be added without changing their password.
@@ -77,7 +77,7 @@ Deno.serve(async req=>{
   if(existing)return reply(409,{error:"User is already assigned to this project"},headers);
   const {error:addError}=await admin.from("map_project_members").insert({project_id:projectId,user_id:id,full_name:name,email,phone,role});
   if(addError)throw addError;
-  return reply(200,{ok:true,created,temporaryPassword:created?password:null,email,name,role,message:created?"Copy the temporary password now. It cannot be viewed later.":"Existing account added. They should use their existing password."},headers);
+  return reply(200,{ok:true,created,userId:id,temporaryPassword:created&&role!=="client"?password:null,email,name,phone,role,message:role==="client"?"Client account assigned. Share their permanent access link; they will verify their email without a password.":created?"Copy the temporary password now. It cannot be viewed later.":"Existing account added. They should use their existing password."},headers);
  }
  const memberId=body.userId;
  if(!uuid(memberId)||memberId===project.owner_id)return reply(400,{error:"Invalid member"},headers);
