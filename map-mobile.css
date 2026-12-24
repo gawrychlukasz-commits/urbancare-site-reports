@@ -4,7 +4,7 @@
 @media (max-width: 760px){
   :root{font-size:15px}
   html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
-  body{overflow-x:hidden}
+  body{overflow-x:hidden;overflow-x:clip}
   button,input,select,textarea{font-size:16px}
   input,select,textarea{max-width:100%}
   button,.btn{touch-action:manipulation}
@@ -165,7 +165,6 @@
   .mobile-more-options button:disabled{opacity:.35}
 
   body.plan-focus .mobile-bottom-nav{display:flex!important}
-  body.plan-focus .shell{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
 }
 @media(min-width:761px){
   .mobile-bottom-nav,.mobile-more-sheet,.mobile-task-tabs,.mobile-action-fab{display:none!important}

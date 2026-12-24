@@ -81,7 +81,7 @@ function activateSection(name){
 function goPlan(){
  if(!inProject())return;
  document.body.classList.remove("plan-mobile-task-list");
- if(inPlan()){$("stageOuter")?.scrollIntoView({block:"nearest",behavior:"smooth"});update();return}
+ if(inPlan()){window.scrollTo({top:0,behavior:"instant"});update();return}
  activateSection("plans");
 }
 function goTasks(){
@@ -90,7 +90,7 @@ function goTasks(){
   document.body.classList.remove("plan-tasks-hidden");
   document.body.classList.add("plan-mobile-task-list");
   update();
-  $("tasks")?.scrollIntoView({block:"nearest",behavior:"smooth"});
+  window.scrollTo({top:0,behavior:"instant"});
  }else activateSection("tasks");
 }
 function update(){

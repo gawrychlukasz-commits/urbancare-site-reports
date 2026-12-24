@@ -134,7 +134,7 @@ body{background:white}.shell{padding:0}.panel{border:0;padding:0}.workspace{disp
 @media(max-width:600px){#planEditor #tools{width:43px!important;left:4px!important}#planEditor #tools .btn{width:34px!important;min-width:34px!important;max-width:34px!important;height:36px!important;min-height:36px!important;max-height:36px!important;flex-basis:36px!important}#planEditor #tools .btn span{font-size:19px!important}#planEditor .drawing-panel{padding-left:55px}}
 /* Fieldwire-inspired plan working area: drawing-first, tools beside image, tasks on right */
 /* Plan opening keeps the same outer workspace dimensions as all other sections. */
-body.plan-focus .shell{max-width:none}
+/* The title and application header retain their normal layout, including in Focus View. */
 #planEditor .plan-editor-bar{background:#fff;position:relative;margin:0 0 12px;padding:12px 3px;border-bottom:1px solid #ccc}
 #planEditor .plan-editor-bar>strong{font-size:19px}
 #planEditor .workspace{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:12px;align-items:stretch}
@@ -158,11 +158,8 @@ body.plan-focus .shell{max-width:none}
 #planEditor .toolhint{margin-bottom:0;font-size:11px}
 body.plan-tasks-hidden #planEditor .workspace{grid-template-columns:minmax(0,1fr)}
 body.plan-tasks-hidden #planEditor .side{display:none}
-body.plan-focus .top,body.plan-focus #projectWorkspace>.headerline,body.plan-focus #projectWorkspace>.notice,body.plan-focus #projectWorkspace>.panel,body.plan-focus .inside-nav{display:none!important}
-body.plan-focus .shell{padding-top:8px;padding-bottom:15px}
-body.plan-focus .project-inside{display:block;margin:0}
-body.plan-focus #planEditor .drawing-panel{min-height:calc(100vh - 135px)}
-body.plan-focus #planEditor .stage-outer{min-height:calc(100vh - 225px)}
+body.plan-focus .inside-nav{display:none!important}
+body.plan-focus .project-inside{display:block}
 
 @media(max-width:820px){
 #planEditor .workspace{grid-template-columns:minmax(0,1fr)}
@@ -377,7 +374,21 @@ body.task-modal-open{overflow:hidden}
 .published-report-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #ededed;flex-wrap:wrap}
 .published-report-row strong,.published-report-row small{display:block}.published-report-row small{color:#666;font-size:12px;margin-top:4px}
 @media(max-width:740px){.people-roster-head{display:none}.people-member-row{grid-template-columns:1fr auto;gap:8px}.people-member-actions{grid-column:1/-1}.people-dialog{padding:18px}.people-member-info strong{font-size:15px}}
-</style><link rel="stylesheet" href="./map-mobile.css?v=2"></head><body class="map-auth-locked">
+/* Persistent project identity: retain the original spacing and width at every scroll position. */
+:root{--uc-sitebar-height:55px;--uc-project-heading-height:100px;--uc-project-heading-inset:25px;--uc-sidebar-offset:calc(var(--uc-sitebar-height) + var(--uc-project-heading-inset) + var(--uc-project-heading-height) + 22px)}
+.top{position:sticky;top:0;z-index:80}
+#projectWorkspace>.headerline{position:sticky;top:calc(var(--uc-sitebar-height) + var(--uc-project-heading-inset));z-index:70;background:#f7f7f5;box-shadow:0 calc(-1 * var(--uc-project-heading-inset)) 0 #f7f7f5}
+#projectWorkspace>.headerline>div:first-child{min-width:0}
+#workspaceTitle{overflow-wrap:anywhere}
+#projectWorkspace .project-inside{overflow-anchor:none}
+html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sidebar-offset) + 6px)}
+@media(min-width:1101px){
+ .inside-nav{position:sticky;top:var(--uc-sidebar-offset);min-height:min(490px,max(0px,calc(100dvh - var(--uc-sidebar-offset) - 12px)));max-height:max(0px,calc(100dvh - var(--uc-sidebar-offset) - 12px));overflow-y:auto}
+ #planEditor .side{top:var(--uc-sidebar-offset);max-height:max(180px,calc(100dvh - var(--uc-sidebar-offset) - 12px))}
+}
+@media(max-width:760px){:root{--uc-project-heading-inset:12px}}
+@media print{.top,#projectWorkspace>.headerline,.inside-nav{position:static;box-shadow:none}#planEditor .side{position:static;max-height:none}}
+</style><link rel="stylesheet" href="./map-mobile.css?v=20261224-header3"></head><body class="map-auth-locked">
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back" href="./">← Back to Reports</a></div></header>
 <main class="shell">
  <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
@@ -557,6 +568,19 @@ body.task-modal-open{overflow:hidden}
 'use strict';
 const $=id=>document.getElementById(id);
 
+// Measure actual header sizes so the title never overlaps the site bar on smaller screens.
+(function keepProjectHeadingVisible(){
+ const root=document.documentElement,sitebar=document.querySelector('.top'),heading=document.querySelector('#projectWorkspace>.headerline');
+ if(!sitebar||!heading)return;
+ function measure(){
+  root.style.setProperty('--uc-sitebar-height',sitebar.getBoundingClientRect().height+'px');
+  root.style.setProperty('--uc-project-heading-height',heading.getBoundingClientRect().height+'px');
+ }
+ measure();
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(sitebar);observer.observe(heading)}
+ else window.addEventListener('resize',measure);
+})();
+
 // Move the existing attachment controls and comment form into a docked bottom bar.
 // Their IDs and event handlers are unchanged, preserving previously saved task activity.
 (function setupTaskActivityDock(){
@@ -724,6 +748,8 @@ function showProjectSection(name){
  refreshProjectCounts();
  window.UCMapPeople?.updatePermissions();
  if(name==='settings')window.UCMapPeople?.loadPeople();
+ // Switch only the content; start under the unchanged project header.
+ window.scrollTo({top:0,behavior:'instant'});
 }
 $('settingsBackPlans').onclick=async()=>{await save();showProjectSection('plans')};
 document.querySelectorAll('[data-section]').forEach(b=>b.onclick=async()=>{
@@ -757,7 +783,8 @@ async function openPlan(id){
    $('emptyImage').style.display=project.image?'none':'block';
    alert('Plan opened, but some tools could not load: '+err.message);
  }
- editor.scrollIntoView({block:'start',behavior:'instant'});
+ // Keep project identity and the navigation in view instead of jumping down to the editor.
+ window.scrollTo({top:0,behavior:'instant'});
 }
 $('backToPlans').onclick=async()=>{await save();showProjectSection('plans')};
 $('toggleTaskPanel').onclick=()=>{
@@ -1050,7 +1077,7 @@ function openTaskModal(){
  taskModalOpen=true;
  renderDetail();renderModalExtras();
  $('taskModal').classList.remove('hidden');document.body.classList.add('task-modal-open');
- $('closeTaskModal').focus();
+ $('closeTaskModal').focus({preventScroll:true});
 }
 $('moveSelectedTaskPin').onclick=()=>{
  const task=selectedTask();if(!task||!canMoveTask(task))return;
@@ -1429,7 +1456,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client1" defer></script><script src="./map-cloud-sync.js?v=20261224-client1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-stable1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-header3" defer></script><script src="./map-cloud-sync.js?v=20261224-client1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>
