@@ -441,7 +441,14 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  body:has(#projectWorkspace:not(.hidden)) .shell{max-width:1920px}
  #desktopPlanFit{display:inline-block;white-space:nowrap}
  #planEditor .stage-outer{scrollbar-gutter:stable;padding:6px}
+ /* At the default fit level or below, the entire drawing is centered and no scrollbars are needed. */
+ #planEditor .stage-outer.fit-whole-screen{overflow:hidden;scrollbar-gutter:auto}
+ #planEditor .stage{margin:auto}
  #planEditor .drawing-panel{padding-right:7px}
+ body.plan-open:has(#projectWorkspace:not(.hidden)) .shell{padding-bottom:6px!important}
+ body.plan-open:has(#projectWorkspace:not(.hidden)) #projectWorkspace .project-inside{margin-bottom:0}
+ #planEditor .side{max-height:var(--uc-plan-panel-height,calc(var(--uc-plan-viewport-height,360px) + 30px))}
+ 
  #planEditor .plan-editor-bar{gap:6px}
 }
 </style><link rel="stylesheet" href="./map-mobile.css?v=20261224-client-help1"><style>
@@ -612,7 +619,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  </div>
 </section>
 <div id="planEditor" class="hidden">
-<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><select id="clientPlanPicker" aria-label="Switch project plan" hidden></select><div class="actions"><button class="btn outline" id="desktopPlanFit" type="button" aria-pressed="false" title="Show the whole drawing without scrolling">Fit whole plan</button><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><label id="planReplaceImage" class="btn outline no-print" for="imageUpload">↑ Replace image</label><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
+<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><select id="clientPlanPicker" aria-label="Switch project plan" hidden></select><div class="actions"><button class="btn outline" id="desktopPlanFit" type="button" aria-pressed="true" title="Use the full drawing area width">Fill width</button><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><label id="planReplaceImage" class="btn outline no-print" for="imageUpload">↑ Replace image</label><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
 <div class="maparea">
 <section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><input id="imageUpload" type="file" accept="image/*"></div>
@@ -754,7 +761,7 @@ const $=id=>document.getElementById(id);
 const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel cage, frames and mesh","Artificial turf and silica sand","Court surrounds and access ways","Surface coatings and corrosion","Drainage and general condition"],"Pressure & Surface Cleaning":["Driveways and concrete surfaces","Paving, tiles and pathways","Stains, algae and organic growth","Surface deterioration and loose materials","Drainage and water runoff","Access, nearby finishes and protection"],"Strata & Common Area Maintenance":["Shared walkways and entrances","Building surrounds and external walls","Car parks and hard surfaces","Common-area glazing","Drainage and visible staining","General upkeep and access requirements"],"Exterior Glass & Façade Cleaning":["Glass contamination and general condition","Frames, seals and visible damage","Mineral deposits and water staining","Façade surfaces and cladding","Access and working height","Areas requiring specialist assessment"],"Protective Coatings & Surface Care":["Existing coating condition","Visible corrosion or deterioration","Surface contamination and preparation","Substrate and surrounding materials","Access and environmental conditions","Maintenance or recoating recommendations"],"General Exterior Property Care":["Roof and awning surfaces (visible areas)","External walls and structures","Decking, timber and outdoor features","Entrances and pedestrian areas","Outdoor furniture and fixtures","General cleaning and maintenance needs"]};
 for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
 let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer,openedPlanId=null,folderChoice='all',planView='grid';
-let desktopFitWhole=false,desktopTaskPanelPreference=null;
+let desktopFitWhole=true,desktopTaskPanelPreference=null;
 const desktopPlanView=()=>window.matchMedia('(min-width:761px)').matches;
 const key='urbancare-map-tasks-trial-v1';
 function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
@@ -915,7 +922,7 @@ async function openPlan(id){
  // Activate the drawing BEFORE rendering so a faulty field can never leave the view blank.
  openedPlanId=plan.id;
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
- selected=null;working=null;zoom=1;desktopFitWhole=false;setTool('pin');
+ selected=null;working=null;zoom=1;desktopFitWhole=true;setTool('pin');
  $('openPlanName').textContent=plan.name||'Untitled plan';
  const picker=$('clientPlanPicker');
  picker.replaceChildren(...project.plans.map(p=>new Option(p.name||'Untitled plan',p.id)));
@@ -956,13 +963,15 @@ $('clientPlanPicker').onchange=async event=>{
 };
 function updateDesktopPlanFit(){
  const button=$('desktopPlanFit');if(!button)return;
- button.textContent=desktopFitWhole?'Fill width':'Fit whole plan';
- button.title=desktopFitWhole?'Use the full drawing area width':'Show the whole drawing without scrolling';
- button.setAttribute('aria-pressed',String(desktopFitWhole));
+ const atFit=desktopFitWhole&&zoom===1;
+ const text=atFit?'Fill width':'Fit whole plan',title=atFit?'Use the full drawing area width':'Reset to the whole drawing without scrolling';
+ if(button.textContent!==text)button.textContent=text;
+ if(button.title!==title)button.title=title;
+ button.setAttribute('aria-pressed',String(atFit));
 }
 $('desktopPlanFit').onclick=()=>{
  if(!desktopPlanView()||!openedPlanId)return;
- desktopFitWhole=!desktopFitWhole;zoom=1;updateDesktopPlanFit();
+ desktopFitWhole=!(desktopFitWhole&&zoom===1);zoom=1;updateDesktopPlanFit();
  $('stageOuter').scrollTop=0;$('stageOuter').scrollLeft=0;
  updatePlanZoomLabel();queuePlanLayout();
 };
@@ -1188,27 +1197,31 @@ function layoutPlanViewport(){
  const px=(style,key)=>parseFloat(style[key])||0;
  const fullHeight=el=>el&&el.getClientRects().length?el.getBoundingClientRect().height+px(css(el),'marginTop')+px(css(el),'marginBottom'):0;
  const mobile=window.matchMedia('(max-width:760px)').matches;
+ const whole=mobile||desktopFitWhole;
+ outer.classList.toggle('fit-whole-screen',!mobile&&whole&&zoom<=1);
  const nav=mobile?document.querySelector('.mobile-bottom-nav'):null;
  const panelStyle=css(panel),rect=outer.getBoundingClientRect(),panelRect=panel.getBoundingClientRect();
  // Use document position, not the current scroll position, so scrolling never changes the zoom.
  const clientPhone=mobile&&isClientRole();
  const reserved=px(panelStyle,'paddingBottom')+px(panelStyle,'borderBottomWidth')+fullHeight($('toolHint'))+(mobile?fullHeight($('tools'))+fullHeight(nav):0)+(clientPhone?6:10);
- const viewport=clientPhone&&window.visualViewport?.scale===1
-  ? Math.min(document.documentElement.clientHeight||window.innerHeight,window.visualViewport.height)
-  : document.documentElement.clientHeight||window.innerHeight;
- const available=Math.max(mobile?140:180,Math.floor(viewport-(rect.top+window.scrollY)-reserved));
+ const screenHeight=document.documentElement.clientHeight||window.innerHeight;
+ const viewport=window.visualViewport?.scale===1
+  ? Math.min(screenHeight,window.visualViewport.height)
+  : screenHeight;
+ const available=Math.max(mobile?140:80,Math.floor(viewport-(rect.top+window.scrollY)-reserved));
  panel.style.setProperty('--uc-plan-viewport-height',available+'px');
+ // The right task list scrolls independently rather than extending the desktop page.
+ if(!mobile)editor.style.setProperty('--uc-plan-panel-height',Math.max(80,Math.floor(viewport-(panelRect.top+window.scrollY)-6))+'px');
  panel.style.setProperty('--uc-plan-rail-top',Math.max(0,Math.round(rect.top-panelRect.top-px(panelStyle,'borderTopWidth')))+'px');
  const outerStyle=css(outer),fittedRect=outer.getBoundingClientRect();
  // Account for the desktop scroll gutter so 100% width never overflows horizontally.
  const width=mobile?fittedRect.width-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight')-px(outerStyle,'borderLeftWidth')-px(outerStyle,'borderRightWidth')
   :outer.clientWidth-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight');
  const height=fittedRect.height-px(outerStyle,'paddingTop')-px(outerStyle,'paddingBottom')-px(outerStyle,'borderTopWidth')-px(outerStyle,'borderBottomWidth');
- const whole=mobile||desktopFitWhole;
  const fitted=whole?fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom)
   :width>0?Math.max(1,Math.floor(width*zoom)):0;
  if(fitted)stage.style.width=fitted+'px';
- // Preserve desktop scroll position while selecting pins or updating tasks in the width view.
+ // The whole-plan view needs no scrolling; intentional zoom and width views remain pannable.
  if(whole&&zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
  updatePlanZoomLabel();
 }
@@ -1220,7 +1233,7 @@ function queuePlanLayout(){
 (function observePlanViewport(){
  $('baseImage').addEventListener('load',queuePlanLayout);
  window.addEventListener('resize',queuePlanLayout);
-  window.visualViewport?.addEventListener('resize',()=>{if(isClientRole())queuePlanLayout()});
+  window.visualViewport?.addEventListener('resize',queuePlanLayout);
  if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(queuePlanLayout);
   for(const selector of ['.top','#projectWorkspace>.headerline','#planEditor .plan-editor-bar','#planEditor .drawing-head','#clientRequestHint','#stageOuter','#toolHint','#tools']){
@@ -1230,8 +1243,11 @@ function queuePlanLayout(){
 })();
 function updatePlanZoomLabel(){
  const label=$('zoomLabel'),whole=!desktopPlanView()||desktopFitWhole;
- label.textContent=zoom===1?(whole?'Fit':'Width'):Math.round(zoom*100)+'%';
- label.title=whole?'100% fits the whole drawing to the screen':'100% fills the available drawing width';
+ const text=zoom===1?(whole?'Fit':'Width'):Math.round(zoom*100)+'%';
+ const title=whole?'100% fits the whole drawing to the screen':'100% fills the available drawing width';
+ if(label.textContent!==text)label.textContent=text;
+ if(label.title!==title)label.title=title;
+ if(desktopPlanView())updateDesktopPlanFit();
 }
 function render(){
  if(!project)return;
