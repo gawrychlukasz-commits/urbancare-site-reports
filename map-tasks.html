@@ -414,7 +414,8 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 }
 
 /* Owner-managed project covers and workspace header banner. Images never change layout dimensions. */
-.top.has-brand-image{background-color:#222;background-image:linear-gradient(90deg,#141414c9,#14141475 50%,#141414d9),var(--uc-brand-image);background-position:center;background-size:cover;color:white}
+.top.has-brand-image{background-color:#000;background-image:linear-gradient(90deg,#000 0%,#000 24%,transparent 43%,transparent 57%,#000 77%,#000 100%),var(--uc-brand-image);background-image:linear-gradient(90deg,#000 0%,#000 max(24%,255px,calc((100% - 1480px)/2 + 255px)),#0000 43%,#0000 57%,#000 77%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;color:white}
+@media(max-width:760px){.top.has-brand-image{background-image:linear-gradient(90deg,#000 0%,#000 40%,transparent 57%,transparent 63%,#000 86%,#000 100%),var(--uc-brand-image);background-image:linear-gradient(90deg,#000 0%,#000 max(36%,145px),#0000 57%,#0000 63%,#000 86%,#000 100%),var(--uc-brand-image)}}
 .top.has-brand-image .brand,.top.has-brand-image .brand small,.top.has-brand-image .map-account-email,.top.has-brand-image .back,.top.has-brand-image .map-save-status{color:#fff}
 .top.has-brand-image .map-save-status[data-state="saved"]{color:#dcffbf}
 .top.has-brand-image .map-save-status[data-state="error"]{color:#ffb7ae}
