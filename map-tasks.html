@@ -430,7 +430,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 #brandImageDialog .people-dialog-buttons{justify-content:flex-start}
 @media(max-width:760px){#editBrandBanner{min-height:35px;font-size:11px}.project-card .brand-cover-edit{min-height:40px;padding:7px 13px}}
 @media print{.top.has-brand-image,#projectWorkspace>.headerline.has-brand-image,.project-card.has-brand-image{background-image:none!important;color:#111}}
-</style><link rel="stylesheet" href="./map-mobile.css?v=20261224-fitplan1"></head><body class="map-auth-locked uc-reports-restricted">
+</style><link rel="stylesheet" href="./map-mobile.css?v=20261224-client-plan2"></head><body class="map-auth-locked uc-reports-restricted">
 <header class="top" id="mapBrandHeader" data-brand-image-key="banner"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="editBrandBanner" class="btn outline hidden" type="button" title="Workspace owner only">Edit header photo</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back hidden" id="backToReports" href="./">← Back to Reports</a></div></header>
 <main class="shell">
  <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
@@ -523,7 +523,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  </div>
 </section>
 <div id="planEditor" class="hidden">
-<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><div class="actions"><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
+<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><select id="clientPlanPicker" aria-label="Switch project plan" hidden></select><div class="actions"><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
 <div class="maparea">
 <section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Replace image</label><input id="imageUpload" type="file" accept="image/*"></div>
@@ -711,7 +711,7 @@ async function flushSave(){if(!project)return;await save();while(projectIsDirty(
 async function reloadCurrentCloudProject(){
  if(!window.UCMapCloud?.isActive()||!project||projectIsDirty()||savingCount||openingProject||document.body.classList.contains('task-modal-open'))return false;
  const id=project.id,planId=openedPlanId,section=document.querySelector('.inside-nav-btn.active')?.dataset.section||'plans';
- await choose(id);if(project?.id!==id)return false;
+ await choose(id,{autoOpenClientPlan:false});if(project?.id!==id)return false;
  if(planId&&project.plans?.some(p=>p.id===planId))await openPlan(planId);else if(section!=='plans')showProjectSection(section);
  return true;
 }
@@ -723,7 +723,7 @@ window.UCMapWork={isDirty:projectIsDirty,isSaving:()=>savingCount>0||!!saveTimer
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&projectIsDirty())void save().catch(e=>console.warn('Background autosave pending',e.message))});
 window.addEventListener('pagehide',()=>{if(project&&projectIsDirty())void save().catch(()=>{})});
 function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
-async function choose(id){
+async function choose(id,{autoOpenClientPlan=true}={}){
  if(openingProject)return;openingProject=true;
  try{
   if(project)await flushSave();if(!window.UCMapCloud?.isActive())throw Error('Sign in to open projects');
@@ -734,6 +734,11 @@ async function choose(id){
   $('projectStatus').value=project.projectStatus||'current';for(const [id,fallback] of [['projectCode',''],['projectTimezone','Australia/Sydney'],['projectMeasurement','metric'],['projectCurrency','AUD'],['projectWorkDays','all'],['projectNotes','']])$(id).value=project[id]??fallback;
   lastStoredId=project.id;lastStoredSignature=projectSignature(project);
   showWorkspace();showProjectSection('plans');renderPlanLibrary();window.UCMapPeople?.onProjectChange();state('Saved','saved');
+  // On a client's phone, start with the actual site drawing, not a thumbnail.
+  if(autoOpenClientPlan&&isClientRole()&&window.matchMedia('(max-width:760px)').matches){
+   const first=project.plans.find(p=>p.image);
+   if(first)await openPlan(first.id);
+  }
  }catch(error){state('Could not open project: '+error.message,'error');throw error}finally{openingProject=false}
 }
 function migratePlans(p){
@@ -784,11 +789,11 @@ function renderPlanLibrary(){
   if(plan.tasks?.length){const bubble=document.createElement('span');bubble.className='plan-bubble';bubble.textContent=plan.tasks.length;card.append(bubble)}
   card.onclick=async()=>{try{await openPlan(plan.id)}catch(err){console.error('URBANCARE plan open failed',err);alert('Unable to open plan: '+(err?.message||err))}};target.append(card);
  }
- $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':'No drawings in this folder yet. Choose New plan to upload an image.';
+ $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':isClientRole()?'No plans are available here yet. URBANCARE will add them when ready.':'No drawings in this folder yet. Choose New plan to upload an image.';
 }
 function showProjectSection(name){
  if(name==='settings'&&isClientRole())name='plans';
- document.body.classList.remove('plan-open','plan-focus','plan-tasks-hidden');
+ document.body.classList.remove('plan-open','plan-focus','plan-tasks-hidden','plan-mobile-task-list');
  $('focusPlan').textContent='⛶ Focus view';$('focusPlan').setAttribute('aria-pressed','false');
  $('toggleTaskPanel').textContent='Hide tasks';$('toggleTaskPanel').setAttribute('aria-pressed','false');
  openedPlanId=null;
@@ -821,10 +826,14 @@ async function openPlan(id){
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
  selected=null;working=null;zoom=1;setTool('pin');
  $('openPlanName').textContent=plan.name||'Untitled plan';
+ const picker=$('clientPlanPicker');
+ picker.replaceChildren(...project.plans.map(p=>new Option(p.name||'Untitled plan',p.id)));
+ picker.value=plan.id;
+ picker.hidden=!isClientRole()||project.plans.length<2;
  for(const item of ['plansLibrary','projectTasksView','projectPhotosView','projectFilesView','projectSpecsView','projectFormsView','projectSettingsView'])$(item)?.classList.add('hidden');
  editor.classList.remove('hidden');
  document.body.classList.add('plan-open');
- document.body.classList.remove('plan-focus','plan-tasks-hidden');
+ document.body.classList.remove('plan-focus','plan-tasks-hidden','plan-mobile-task-list');
  $('toggleTaskPanel').textContent='Hide tasks';
  $('focusPlan').textContent='⛶ Focus view';
  try{render()}catch(err){
@@ -840,6 +849,13 @@ async function openPlan(id){
  window.scrollTo({top:0,behavior:'instant'});
 }
 $('backToPlans').onclick=async()=>{await save();showProjectSection('plans')};
+$('clientPlanPicker').onchange=async event=>{
+ const picker=event.currentTarget;
+ picker.disabled=true;
+ try{if(isClientRole()&&picker.value!==openedPlanId)await openPlan(picker.value)}
+ catch(err){picker.value=openedPlanId||'';alert('Could not switch plan: '+err.message)}
+ finally{picker.disabled=false}
+};
 $('toggleTaskPanel').onclick=()=>{
  const hidden=document.body.classList.toggle('plan-tasks-hidden');
  $('toggleTaskPanel').textContent=hidden?'Show tasks':'Hide tasks';
@@ -1064,8 +1080,11 @@ function layoutPlanViewport(){
  const nav=mobile?document.querySelector('.mobile-bottom-nav'):null;
  const panelStyle=css(panel),rect=outer.getBoundingClientRect(),panelRect=panel.getBoundingClientRect();
  // Use document position, not the current scroll position, so scrolling never changes the zoom.
- const reserved=px(panelStyle,'paddingBottom')+px(panelStyle,'borderBottomWidth')+fullHeight($('toolHint'))+(mobile?fullHeight($('tools'))+fullHeight(nav):0)+10;
- const viewport=document.documentElement.clientHeight||window.innerHeight;
+ const clientPhone=mobile&&isClientRole();
+ const reserved=px(panelStyle,'paddingBottom')+px(panelStyle,'borderBottomWidth')+fullHeight($('toolHint'))+(mobile?fullHeight($('tools'))+fullHeight(nav):0)+(clientPhone?6:10);
+ const viewport=clientPhone&&window.visualViewport?.scale===1
+  ? Math.min(document.documentElement.clientHeight||window.innerHeight,window.visualViewport.height)
+  : document.documentElement.clientHeight||window.innerHeight;
  const available=Math.max(mobile?140:180,Math.floor(viewport-(rect.top+window.scrollY)-reserved));
  panel.style.setProperty('--uc-plan-viewport-height',available+'px');
  panel.style.setProperty('--uc-plan-rail-top',Math.max(0,Math.round(rect.top-panelRect.top-px(panelStyle,'borderTopWidth')))+'px');
@@ -1074,7 +1093,7 @@ function layoutPlanViewport(){
  const height=fittedRect.height-px(outerStyle,'paddingTop')-px(outerStyle,'paddingBottom')-px(outerStyle,'borderTopWidth')-px(outerStyle,'borderBottomWidth');
  const fitted=fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom);
  if(fitted)stage.style.width=fitted+'px';
- // Centering is horizontal only. At the fit level no internal scrolling is necessary.
+ // At fit level the mobile client plan is centered; no internal scrolling is necessary.
  if(zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
 }
 let planLayoutFrame=0;
@@ -1085,6 +1104,7 @@ function queuePlanLayout(){
 (function observePlanViewport(){
  $('baseImage').addEventListener('load',queuePlanLayout);
  window.addEventListener('resize',queuePlanLayout);
+  window.visualViewport?.addEventListener('resize',()=>{if(isClientRole())queuePlanLayout()});
  if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(queuePlanLayout);
   for(const selector of ['.top','#projectWorkspace>.headerline','#planEditor .plan-editor-bar','#planEditor .drawing-head','#clientRequestHint','#stageOuter','#toolHint','#tools']){
@@ -1502,7 +1522,7 @@ async function openRequestedLink(){
  const params=new URLSearchParams(location.search),id=params.get('project'),taskId=params.get('task');
  if(!id||!all.some(p=>p.id===id))return;
  try{
-  await choose(id);
+  await choose(id,{autoOpenClientPlan:!taskId});
   if(project?.id!==id||!taskId)return;
   const plan=project.plans.find(p=>(p.tasks||[]).some(t=>t.id===taskId));
   if(plan){await openPlan(plan.id);selected=taskId;render();openTaskModal()}
