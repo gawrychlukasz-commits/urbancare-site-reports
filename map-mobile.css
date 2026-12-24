@@ -77,7 +77,6 @@
   .plan-editor-bar #backToPlans{min-height:45px}
   .plan-editor-bar .actions{width:100%!important;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;gap:8px;padding:3px 0 7px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .plan-editor-bar .actions .btn{flex:none;white-space:nowrap;min-height:43px;padding:8px 13px}
-  body.plan-open .shell{padding-left:9px!important;padding-right:9px!important}
   #planEditor .workspace{display:block!important}
   #planEditor .drawing-panel{min-height:0!important;padding:11px 10px 12px!important;display:flex;flex-direction:column}
   #planEditor .drawing-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
