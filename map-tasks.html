@@ -414,8 +414,12 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 }
 
 /* Owner-managed project covers and workspace header banner. Images never change layout dimensions. */
-.top.has-brand-image{background-color:#000;background-image:linear-gradient(90deg,#000 0%,#000 24%,transparent 43%,transparent 57%,#000 77%,#000 100%),var(--uc-brand-image);background-image:linear-gradient(90deg,#000 0%,#000 max(24%,255px,calc((100% - 1480px)/2 + 255px)),#0000 43%,#0000 57%,#000 77%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;color:white}
-@media(max-width:760px){.top.has-brand-image{background-image:linear-gradient(90deg,#000 0%,#000 40%,transparent 57%,transparent 63%,#000 86%,#000 100%),var(--uc-brand-image);background-image:linear-gradient(90deg,#000 0%,#000 max(36%,145px),#0000 57%,#0000 63%,#000 86%,#000 100%),var(--uc-brand-image)}}
+/* The actual photo is restricted to a narrow central panel, not scaled across the entire header. */
+.top.has-brand-image{background-color:#000;background-image:none;color:#fff;isolation:isolate}
+.top.has-brand-image::before{content:"";position:absolute;inset-block:0;left:50%;width:min(35%,440px);transform:translateX(-50%);z-index:0;pointer-events:none;background-image:linear-gradient(90deg,#000 0%,transparent 23%,transparent 77%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;background-repeat:no-repeat}
+.top.has-brand-image>.brand,.top.has-brand-image>.actions{position:relative;z-index:1}
+@media(max-width:760px){.top.has-brand-image::before{width:min(34%,180px);left:57%}}
+@media print{.top.has-brand-image::before{display:none}}
 .top.has-brand-image .brand,.top.has-brand-image .brand small,.top.has-brand-image .map-account-email,.top.has-brand-image .back,.top.has-brand-image .map-save-status{color:#fff}
 .top.has-brand-image .map-save-status[data-state="saved"]{color:#dcffbf}
 .top.has-brand-image .map-save-status[data-state="error"]{color:#ffb7ae}
