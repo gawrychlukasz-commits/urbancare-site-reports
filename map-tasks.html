@@ -435,6 +435,15 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 #brandImageDialog .people-dialog-buttons{justify-content:flex-start}
 @media(max-width:760px){#editBrandBanner{min-height:35px;font-size:11px}.project-card .brand-cover-edit{min-height:40px;padding:7px 13px}}
 @media print{.top.has-brand-image,#projectWorkspace>.headerline.has-brand-image,.project-card.has-brand-image{background-image:none!important;color:#111}}
+/* Desktop drawing-first workspace. Keep the same shell width in every project section. */
+#desktopPlanFit{display:none}
+@media screen and (min-width:761px){
+ body:has(#projectWorkspace:not(.hidden)) .shell{max-width:1920px}
+ #desktopPlanFit{display:inline-block;white-space:nowrap}
+ #planEditor .stage-outer{scrollbar-gutter:stable;padding:6px}
+ #planEditor .drawing-panel{padding-right:7px}
+ #planEditor .plan-editor-bar{gap:6px}
+}
 </style><link rel="stylesheet" href="./map-mobile.css?v=20261224-client-help1"></head><body class="map-auth-locked uc-reports-restricted">
 <header class="top" id="mapBrandHeader" data-brand-image-key="banner"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="editBrandBanner" class="btn outline hidden" type="button" title="Workspace owner only">Edit header photo</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back hidden" id="backToReports" href="./">← Back to Reports</a></div></header>
 <main class="shell">
@@ -528,7 +537,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  </div>
 </section>
 <div id="planEditor" class="hidden">
-<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><select id="clientPlanPicker" aria-label="Switch project plan" hidden></select><div class="actions"><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
+<div class="plan-editor-bar"><button type="button" class="btn outline" id="backToPlans">← All plans</button><strong id="openPlanName">Drawing</strong><select id="clientPlanPicker" aria-label="Switch project plan" hidden></select><div class="actions"><button class="btn outline" id="desktopPlanFit" type="button" aria-pressed="false" title="Show the whole drawing without scrolling">Fit whole plan</button><button class="btn outline" id="toggleTaskPanel" type="button" aria-pressed="false">Hide tasks</button><button class="btn outline" id="focusPlan" type="button" aria-pressed="false">⛶ Focus view</button><button class="btn outline" id="renamePlan" type="button">Rename</button><button class="btn outline" id="movePlan" type="button">Move folder</button><button class="btn danger" id="removePlan" type="button">Delete plan</button></div></div>
 <div class="workspace">
 <div class="maparea">
 <section class="panel drawing-panel"><div class="headerline drawing-head"><div><h2>Plan view</h2><p class="muted">Select a tool, then mark the drawing. Click a pin to open its task.</p></div><label class="btn outline no-print" for="imageUpload">↑ Replace image</label><input id="imageUpload" type="file" accept="image/*"></div>
@@ -670,6 +679,8 @@ const $=id=>document.getElementById(id);
 const TYPES={"Sports Facility Maintenance":["Glass panels and glazing","Steel cage, frames and mesh","Artificial turf and silica sand","Court surrounds and access ways","Surface coatings and corrosion","Drainage and general condition"],"Pressure & Surface Cleaning":["Driveways and concrete surfaces","Paving, tiles and pathways","Stains, algae and organic growth","Surface deterioration and loose materials","Drainage and water runoff","Access, nearby finishes and protection"],"Strata & Common Area Maintenance":["Shared walkways and entrances","Building surrounds and external walls","Car parks and hard surfaces","Common-area glazing","Drainage and visible staining","General upkeep and access requirements"],"Exterior Glass & Façade Cleaning":["Glass contamination and general condition","Frames, seals and visible damage","Mineral deposits and water staining","Façade surfaces and cladding","Access and working height","Areas requiring specialist assessment"],"Protective Coatings & Surface Care":["Existing coating condition","Visible corrosion or deterioration","Surface contamination and preparation","Substrate and surrounding materials","Access and environmental conditions","Maintenance or recoating recommendations"],"General Exterior Property Care":["Roof and awning surfaces (visible areas)","External walls and structures","Decking, timber and outdoor features","Entrances and pedestrian areas","Outdoor furniture and fixtures","General cleaning and maintenance needs"]};
 for(const name of Object.keys(TYPES))$('service').add(new Option(name,name));
 let db,project=null,all=[],selected=null,tool='pin',zoom=1,working=null,pointerStart=null,saveTimer,openedPlanId=null,folderChoice='all',planView='grid';
+let desktopFitWhole=false,desktopTaskPanelPreference=null;
+const desktopPlanView=()=>window.matchMedia('(min-width:761px)').matches;
 const key='urbancare-map-tasks-trial-v1';
 function uuid(){return crypto.randomUUID?crypto.randomUUID():'p'+Date.now()+Math.random().toString(36).slice(2)}
 function message(text){$('status').textContent=text}
@@ -829,7 +840,7 @@ async function openPlan(id){
  // Activate the drawing BEFORE rendering so a faulty field can never leave the view blank.
  openedPlanId=plan.id;
  project.image=plan.image||'';project.tasks=Array.isArray(plan.tasks)?plan.tasks:[];project.marks=Array.isArray(plan.marks)?plan.marks:[];
- selected=null;working=null;zoom=1;setTool('pin');
+ selected=null;working=null;zoom=1;desktopFitWhole=false;setTool('pin');
  $('openPlanName').textContent=plan.name||'Untitled plan';
  const picker=$('clientPlanPicker');
  picker.replaceChildren(...project.plans.map(p=>new Option(p.name||'Untitled plan',p.id)));
@@ -839,8 +850,15 @@ async function openPlan(id){
  editor.classList.remove('hidden');
  document.body.classList.add('plan-open');
  document.body.classList.remove('plan-focus','plan-tasks-hidden','plan-mobile-task-list');
- $('toggleTaskPanel').textContent='Hide tasks';
+ // On laptops, prioritize the drawing. The task list remains one click away.
+ const hideTasks=desktopPlanView()&&(desktopTaskPanelPreference??window.matchMedia('(max-width:1599px)').matches);
+ document.body.classList.toggle('plan-tasks-hidden',hideTasks);
+ $('toggleTaskPanel').textContent=hideTasks?'Show tasks':'Hide tasks';
+ $('toggleTaskPanel').setAttribute('aria-pressed',String(hideTasks));
  $('focusPlan').textContent='⛶ Focus view';
+ $('focusPlan').setAttribute('aria-pressed','false');
+ updateDesktopPlanFit();
+ $('stageOuter').scrollTop=0;$('stageOuter').scrollLeft=0;
  try{render()}catch(err){
    console.error('Plan editor render failure',err);
    const state=$('status');if(state)state.textContent='Drawing opened. Editor needs attention: '+err.message;
@@ -861,8 +879,21 @@ $('clientPlanPicker').onchange=async event=>{
  catch(err){picker.value=openedPlanId||'';alert('Could not switch plan: '+err.message)}
  finally{picker.disabled=false}
 };
+function updateDesktopPlanFit(){
+ const button=$('desktopPlanFit');if(!button)return;
+ button.textContent=desktopFitWhole?'Fill width':'Fit whole plan';
+ button.title=desktopFitWhole?'Use the full drawing area width':'Show the whole drawing without scrolling';
+ button.setAttribute('aria-pressed',String(desktopFitWhole));
+}
+$('desktopPlanFit').onclick=()=>{
+ if(!desktopPlanView()||!openedPlanId)return;
+ desktopFitWhole=!desktopFitWhole;zoom=1;updateDesktopPlanFit();
+ $('stageOuter').scrollTop=0;$('stageOuter').scrollLeft=0;
+ updatePlanZoomLabel();queuePlanLayout();
+};
 $('toggleTaskPanel').onclick=()=>{
  const hidden=document.body.classList.toggle('plan-tasks-hidden');
+ if(desktopPlanView())desktopTaskPanelPreference=hidden;
  $('toggleTaskPanel').textContent=hidden?'Show tasks':'Hide tasks';
  $('toggleTaskPanel').setAttribute('aria-pressed',String(hidden));
  queuePlanLayout();
@@ -1094,12 +1125,17 @@ function layoutPlanViewport(){
  panel.style.setProperty('--uc-plan-viewport-height',available+'px');
  panel.style.setProperty('--uc-plan-rail-top',Math.max(0,Math.round(rect.top-panelRect.top-px(panelStyle,'borderTopWidth')))+'px');
  const outerStyle=css(outer),fittedRect=outer.getBoundingClientRect();
- const width=fittedRect.width-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight')-px(outerStyle,'borderLeftWidth')-px(outerStyle,'borderRightWidth');
+ // Account for the desktop scroll gutter so 100% width never overflows horizontally.
+ const width=mobile?fittedRect.width-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight')-px(outerStyle,'borderLeftWidth')-px(outerStyle,'borderRightWidth')
+  :outer.clientWidth-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight');
  const height=fittedRect.height-px(outerStyle,'paddingTop')-px(outerStyle,'paddingBottom')-px(outerStyle,'borderTopWidth')-px(outerStyle,'borderBottomWidth');
- const fitted=fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom);
+ const whole=mobile||desktopFitWhole;
+ const fitted=whole?fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom)
+  :width>0?Math.max(1,Math.floor(width*zoom)):0;
  if(fitted)stage.style.width=fitted+'px';
- // At fit level the mobile client plan is centered; no internal scrolling is necessary.
- if(zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
+ // Preserve desktop scroll position while selecting pins or updating tasks in the width view.
+ if(whole&&zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
+ updatePlanZoomLabel();
 }
 let planLayoutFrame=0;
 function queuePlanLayout(){
@@ -1117,12 +1153,17 @@ function queuePlanLayout(){
   }
  }
 })();
+function updatePlanZoomLabel(){
+ const label=$('zoomLabel'),whole=!desktopPlanView()||desktopFitWhole;
+ label.textContent=zoom===1?(whole?'Fit':'Width'):Math.round(zoom*100)+'%';
+ label.title=whole?'100% fits the whole drawing to the screen':'100% fills the available drawing width';
+}
 function render(){
  if(!project)return;
  const image=$('baseImage'),source=project.image||'';
  if(image.getAttribute('src')!==source){if(source)image.setAttribute('src',source);else image.removeAttribute('src')}
  $('stage').style.display=source?'block':'none';$('emptyImage').style.display=source?'none':'block';
- $('zoomLabel').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';
+ updatePlanZoomLabel();
  queuePlanLayout();
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
 }
