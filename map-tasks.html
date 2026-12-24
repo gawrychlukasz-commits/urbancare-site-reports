@@ -414,11 +414,12 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 }
 
 /* Owner-managed project covers and workspace header banner. Images never change layout dimensions. */
-/* The actual photo is restricted to a narrow central panel, not scaled across the entire header. */
+/* Wide home-page photo band: 75% of the header, fading from the black wordmark area back to black at the far right. */
 .top.has-brand-image,.top.client-project-header{background-color:#000;background-image:none;color:#fff;isolation:isolate}
-.top.has-brand-image::before{content:"";position:absolute;inset-block:0;left:50%;width:min(35%,440px);transform:translateX(-50%);z-index:0;pointer-events:none;background-image:linear-gradient(90deg,#000 0%,transparent 23%,transparent 77%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;background-repeat:no-repeat}
+.top.has-brand-image::before{content:"";position:absolute;inset-block:0;left:50%;width:75%;transform:translateX(-50%);z-index:0;pointer-events:none;background-image:linear-gradient(90deg,#000 0%,#000 var(--uc-banner-logo-edge,6%),transparent var(--uc-banner-photo-start,16%),transparent 54%,#000d 79%,#000 100%),var(--uc-brand-image);background-position:center;background-size:cover;background-repeat:no-repeat}
 .top.has-brand-image>.brand,.top.has-brand-image>.actions{position:relative;z-index:1}
-@media(max-width:760px){.top.has-brand-image::before{width:min(34%,180px);left:57%}}
+.top.has-brand-image .map-save-status,.top.has-brand-image .map-account-email,.top.has-brand-image .back{text-shadow:0 1px 3px #000,0 0 8px #000}
+@media(max-width:760px){.top.has-brand-image::before{width:75%;left:62.5%;background-image:linear-gradient(0deg,#000c 0%,transparent 70%),linear-gradient(90deg,#000 0%,#000 var(--uc-banner-logo-edge,24%),transparent var(--uc-banner-photo-start,45%),transparent 78%,#000 100%),var(--uc-brand-image)}}
 @media print{.top.has-brand-image::before{display:none}}
 .top:is(.has-brand-image,.client-project-header) .brand,.top:is(.has-brand-image,.client-project-header) .brand small,.top:is(.has-brand-image,.client-project-header) .map-account-email,.top:is(.has-brand-image,.client-project-header) .back,.top:is(.has-brand-image,.client-project-header) .map-save-status{color:#fff}
 .top:is(.has-brand-image,.client-project-header) .map-save-status[data-state="saved"]{color:#dcffbf}
@@ -721,13 +722,23 @@ const $=id=>document.getElementById(id);
 (function keepProjectHeadingVisible(){
  const root=document.documentElement,sitebar=document.querySelector('.top'),heading=document.querySelector('#projectWorkspace>.headerline');
  if(!sitebar||!heading)return;
+ const wordmark=sitebar.querySelector('.brand');
  function measure(){
-  root.style.setProperty('--uc-sitebar-height',sitebar.getBoundingClientRect().height+'px');
+  const bar=sitebar.getBoundingClientRect();
+  root.style.setProperty('--uc-sitebar-height',bar.height+'px');
   root.style.setProperty('--uc-project-heading-height',heading.getBoundingClientRect().height+'px');
+  if(bar.width&&wordmark){
+   // Keep the logo and tagline on solid black, then reveal the photo immediately beyond them.
+   const mobile=window.matchMedia('(max-width:760px)').matches;
+   const photoLeft=bar.width*(mobile ? .25 : .125),photoWidth=bar.width*.75;
+   const edge=Math.max(0,Math.min(photoWidth,wordmark.getBoundingClientRect().right-bar.left-photoLeft));
+   sitebar.style.setProperty('--uc-banner-logo-edge',edge+'px');
+   sitebar.style.setProperty('--uc-banner-photo-start',Math.min(photoWidth,edge+Math.min(85,photoWidth*.13))+'px');
+  }
  }
  measure();
- if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(sitebar);observer.observe(heading)}
- else window.addEventListener('resize',measure);
+ window.addEventListener('resize',measure);
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(sitebar);observer.observe(heading);if(wordmark)observer.observe(wordmark)}
 })();
 
 // Move the existing attachment controls and comment form into a docked bottom bar.
