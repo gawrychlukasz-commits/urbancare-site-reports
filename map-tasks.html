@@ -388,7 +388,30 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 }
 @media(max-width:760px){:root{--uc-project-heading-inset:12px}}
 @media print{.top,#projectWorkspace>.headerline,.inside-nav{position:static;box-shadow:none}#planEditor .side{position:static;max-height:none}}
-</style><link rel="stylesheet" href="./map-mobile.css?v=20261224-header3"></head><body class="map-auth-locked">
+/* Plan canvas: use the space below the persistent project title, rather than a second full-height page. */
+#planEditor .plan-editor-bar{gap:7px;margin:0 0 7px;padding:5px 3px}
+#planEditor .plan-editor-bar .actions{gap:5px}
+#planEditor .plan-editor-bar .btn{min-height:34px;padding:6px 11px}
+#planEditor .plan-editor-bar>strong{min-width:0;overflow-wrap:anywhere}
+#planEditor .drawing-panel{min-height:0;padding-top:9px;padding-bottom:9px}
+#planEditor .drawing-head{margin:0 0 7px;gap:6px;align-items:center}
+#planEditor .drawing-head h2{margin:0}
+#planEditor .drawing-head p{display:none}
+#planEditor .drawing-head .btn{min-height:32px;padding:5px 10px}
+#planEditor .client-request-hint{margin:0 0 7px;padding:6px 9px}
+#planEditor .stage-outer{height:var(--uc-plan-viewport-height,360px);min-height:0;max-height:none;padding:10px;align-items:flex-start;justify-content:flex-start;overflow:auto;overscroll-behavior:contain}
+#planEditor .stage{margin:0 auto;flex:0 0 auto;max-width:none}
+#planEditor #tools{top:var(--uc-plan-rail-top,45px);max-height:var(--uc-plan-viewport-height,360px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+#planEditor #tools::-webkit-scrollbar{display:none}
+#planEditor #tools .btn,#planEditor #tools .divider,#planEditor #tools #zoomLabel{flex-shrink:0}
+#planEditor .toolhint{margin:5px 0 0}
+#planEditor .side{max-height:calc(var(--uc-plan-viewport-height,360px) + 58px)}
+@media print{
+ #planEditor .stage-outer{height:auto;max-height:none;min-height:0;overflow:visible}
+ #planEditor .stage{width:100%!important;margin:0}
+ #planEditor .side{max-height:none;overflow:visible}
+}
+</style><link rel="stylesheet" href="./map-mobile.css?v=20261224-fitplan1"></head><body class="map-auth-locked">
 <header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back" href="./">← Back to Reports</a></div></header>
 <main class="shell">
  <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
@@ -488,7 +511,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 <button class="btn outline" id="undoDrawing" title="Undo last annotation" aria-label="Undo last annotation"><span aria-hidden="true">↶</span></button>
 <button class="btn outline" id="clearDrawing" title="Clear all drawing marks" aria-label="Clear all drawing marks"><span aria-hidden="true">✕</span></button>
 <button class="btn outline" id="zoomOut" title="Zoom out" aria-label="Zoom out"><span aria-hidden="true">−</span></button>
-<span class="tag" id="zoomLabel">100%</span>
+<span class="tag" id="zoomLabel" title="100% fits the whole drawing to the available screen">Fit</span>
 <button class="btn outline" id="zoomIn" title="Zoom in" aria-label="Zoom in"><span aria-hidden="true">+</span></button>
 </div>
 <div class="stage-outer" id="stageOuter"><div class="empty" id="emptyImage"><strong>Your image goes here</strong><p>Upload a site photo, building elevation or drawing to start placing tasks.</p><label class="btn outline" for="imageUpload">Choose an image</label></div>
@@ -791,11 +814,13 @@ $('toggleTaskPanel').onclick=()=>{
  const hidden=document.body.classList.toggle('plan-tasks-hidden');
  $('toggleTaskPanel').textContent=hidden?'Show tasks':'Hide tasks';
  $('toggleTaskPanel').setAttribute('aria-pressed',String(hidden));
+ queuePlanLayout();
 };
 $('focusPlan').onclick=()=>{
  const focused=document.body.classList.toggle('plan-focus');
  $('focusPlan').textContent=focused?'Exit focus':'⛶ Focus view';
  $('focusPlan').setAttribute('aria-pressed',String(focused));
+ queuePlanLayout();
 };
 $('newPlanButton').onclick=()=>$('newPlanUpload').click();
 $('newPlanUpload').onchange=async e=>{
@@ -992,10 +1017,58 @@ $('fileSearch').oninput=()=>renderProjectCollection('files');
 $('newProjectForm').onclick=()=>{if(!project)return;const title=prompt('Checklist name:');if(!title?.trim())return;project.forms.push({id:uuid(),title:title.trim().slice(0,140),items:[]});renderProjectForms();scheduleSave()};
 
 function categories(){const list=TYPES[project.service]||[];const select=$('taskCategory'),old=select.value;select.replaceChildren(new Option('General observation',''),...list.map(x=>new Option(x)));if(list.includes(old))select.value=old}
+// Fit the entire drawing inside the available viewport at 100%; zoom only the drawing.
+// Pin and annotation coordinates stay in their original normalized image space.
+function fitDrawingWidth(width,height,intrinsicWidth,intrinsicHeight,scale){
+ if(!(width>0&&height>0))return 0;
+ const fitted=intrinsicWidth>0&&intrinsicHeight>0?Math.min(width,height*intrinsicWidth/intrinsicHeight):width;
+ return Math.max(1,Math.floor(fitted*scale));
+}
+function layoutPlanViewport(){
+ const editor=$('planEditor'),outer=$('stageOuter'),panel=outer?.closest('.drawing-panel'),image=$('baseImage'),stage=$('stage');
+ if(!openedPlanId||!editor||!outer||!panel||editor.classList.contains('hidden')||!outer.getClientRects().length)return;
+ const css=el=>getComputedStyle(el);
+ const px=(style,key)=>parseFloat(style[key])||0;
+ const fullHeight=el=>el&&el.getClientRects().length?el.getBoundingClientRect().height+px(css(el),'marginTop')+px(css(el),'marginBottom'):0;
+ const mobile=window.matchMedia('(max-width:760px)').matches;
+ const nav=mobile?document.querySelector('.mobile-bottom-nav'):null;
+ const panelStyle=css(panel),rect=outer.getBoundingClientRect(),panelRect=panel.getBoundingClientRect();
+ // Use document position, not the current scroll position, so scrolling never changes the zoom.
+ const reserved=px(panelStyle,'paddingBottom')+px(panelStyle,'borderBottomWidth')+fullHeight($('toolHint'))+(mobile?fullHeight($('tools'))+fullHeight(nav):0)+10;
+ const viewport=document.documentElement.clientHeight||window.innerHeight;
+ const available=Math.max(mobile?140:180,Math.floor(viewport-(rect.top+window.scrollY)-reserved));
+ panel.style.setProperty('--uc-plan-viewport-height',available+'px');
+ panel.style.setProperty('--uc-plan-rail-top',Math.max(0,Math.round(rect.top-panelRect.top-px(panelStyle,'borderTopWidth')))+'px');
+ const outerStyle=css(outer),fittedRect=outer.getBoundingClientRect();
+ const width=fittedRect.width-px(outerStyle,'paddingLeft')-px(outerStyle,'paddingRight')-px(outerStyle,'borderLeftWidth')-px(outerStyle,'borderRightWidth');
+ const height=fittedRect.height-px(outerStyle,'paddingTop')-px(outerStyle,'paddingBottom')-px(outerStyle,'borderTopWidth')-px(outerStyle,'borderBottomWidth');
+ const fitted=fitDrawingWidth(width,height,image.complete?image.naturalWidth:0,image.complete?image.naturalHeight:0,zoom);
+ if(fitted)stage.style.width=fitted+'px';
+ // Centering is horizontal only. At the fit level no internal scrolling is necessary.
+ if(zoom<=1){outer.scrollTop=0;outer.scrollLeft=0}
+}
+let planLayoutFrame=0;
+function queuePlanLayout(){
+ if(planLayoutFrame)return;
+ planLayoutFrame=requestAnimationFrame(()=>{planLayoutFrame=0;layoutPlanViewport()});
+}
+(function observePlanViewport(){
+ $('baseImage').addEventListener('load',queuePlanLayout);
+ window.addEventListener('resize',queuePlanLayout);
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(queuePlanLayout);
+  for(const selector of ['.top','#projectWorkspace>.headerline','#planEditor .plan-editor-bar','#planEditor .drawing-head','#clientRequestHint','#stageOuter','#toolHint','#tools']){
+   const el=document.querySelector(selector);if(el)observer.observe(el);
+  }
+ }
+})();
 function render(){
  if(!project)return;
- $('baseImage').src=project.image||'';$('stage').style.display=project.image?'block':'none';$('emptyImage').style.display=project.image?'none':'block';
- $('zoomLabel').textContent=Math.round(zoom*100)+'%';$('stage').style.width=(zoom*100)+'%';
+ const image=$('baseImage'),source=project.image||'';
+ if(image.getAttribute('src')!==source){if(source)image.setAttribute('src',source);else image.removeAttribute('src')}
+ $('stage').style.display=source?'block':'none';$('emptyImage').style.display=source?'none':'block';
+ $('zoomLabel').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';
+ queuePlanLayout();
  $('taskCount').textContent=project.tasks.length;drawMarks();renderPins();renderTasks();renderDetail();
 }
 let movingPin=null;

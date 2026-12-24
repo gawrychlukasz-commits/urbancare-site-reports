@@ -72,13 +72,13 @@
   .settings-fields{grid-template-columns:1fr;padding:15px}
   .settings-field.settings-wide{grid-column:1}
   .settings-card-title{padding:14px}
-  .plan-editor-bar{gap:8px!important;align-items:center!important;margin:0 0 8px!important;padding:8px 0!important}
+  .plan-editor-bar{gap:6px!important;align-items:center!important;margin:0 0 5px!important;padding:4px 0!important}
   .plan-editor-bar>strong{font-size:17px!important;line-height:1.25;overflow-wrap:anywhere}
   .plan-editor-bar #backToPlans{min-height:45px}
-  .plan-editor-bar .actions{width:100%!important;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;gap:8px;padding:3px 0 7px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .plan-editor-bar .actions{width:100%!important;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;gap:6px;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .plan-editor-bar .actions .btn{flex:none;white-space:nowrap;min-height:43px;padding:8px 13px}
   #planEditor .workspace{display:block!important}
-  #planEditor .drawing-panel{min-height:0!important;padding:11px 10px 12px!important;display:flex;flex-direction:column}
+  #planEditor .drawing-panel{min-height:0!important;padding:7px 8px 8px!important;display:flex;flex-direction:column}
   #planEditor .drawing-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
   #planEditor .drawing-head h2{font-size:15px;margin:0}
   #planEditor .drawing-head p{display:none}
@@ -88,13 +88,14 @@
   #planEditor #tools .btn span{font-size:22px!important}
   #planEditor #tools .divider{flex:0 0 1px!important;height:29px!important;width:1px!important;margin:0 5px!important;border-top:0;border-left:1px solid #777}
   #planEditor #tools #zoomLabel{flex:0 0 43px;font-size:11px!important;width:43px!important;color:#fff}
-  #planEditor .stage-outer{order:1;min-height:300px!important;max-height:65dvh;overflow:auto!important;display:flex;align-items:center;justify-content:center;padding:8px!important;background:#eeeeec}
-  #planEditor .stage{flex:0 0 auto;margin:auto;max-width:none}
+  #planEditor .stage-outer{order:1;height:var(--uc-plan-viewport-height,240px);min-height:0!important;max-height:none;flex:0 0 auto;overflow:auto!important;display:flex;align-items:flex-start;justify-content:flex-start;padding:8px!important;background:#eeeeec}
+  #planEditor .stage{flex:0 0 auto;margin:0 auto;max-width:none}
+  #planEditor #tools{max-height:none;scrollbar-width:thin}
   #planEditor .pin{width:41px;height:41px}
   #planEditor .pin span{font-size:14px}
   #planEditor .stage:not(.draw-cursor){touch-action:pan-x pan-y}
 
-  #planEditor .toolhint{order:3;margin:7px 0 0;font-size:11px}
+  #planEditor .toolhint{order:3;margin:5px 0 0;font-size:11px}
   #planEditor .side{position:static!important;max-height:none!important;margin:10px 0 0;padding:12px!important;display:none}
   body.plan-mobile-task-list #planEditor .side{display:block!important}
   body.plan-mobile-task-list #planEditor .maparea{display:none}
