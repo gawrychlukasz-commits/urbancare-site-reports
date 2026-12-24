@@ -26,6 +26,12 @@ function updatePermissions(){
   b.disabled=!!restricted&&!["pin","select",...(client?["move"]:[])].includes(b.dataset.tool);
  }
  const settings=$("projectSettingsView");
+ const settingsButton=document.querySelector('[data-section="settings"]');
+ if(settingsButton)settingsButton.disabled=client;
+ if(client){
+  $("peopleMembers")?.replaceChildren();
+  if(settings&&!settings.classList.contains("hidden")&&typeof showProjectSection==="function"){showProjectSection("plans");return}
+ }
  if(settings){
   for(const card of settings.querySelectorAll(":scope > .settings-card")){
    if(!card.id||card.id!=="projectPeopleCard")card.classList.toggle("hidden",!!restricted);
@@ -121,14 +127,16 @@ async function loadPeople(){
  const current=typeof project!=="undefined"?project:null;
  if(!current)return;
  activeProject=current.id;loaded=true;updatePermissions();
+ if(role()==="client")return;
  if(!window.UCMapCloud?.isActive()){status("Sign in to manage project users.");$("peopleMembers").replaceChildren();return}
  status("Checking project cloud storage…");
  try{
   await window.UCMapCloud.ensureProject(current.id);
   updatePermissions();
+  if(activeProject!==current.id||role()==="client")return;
   status("Loading project users…");
   const result=await request("list");
-  if(activeProject!==current.id)return;
+  if(activeProject!==current.id||role()==="client")return;
   viewerRole=result.viewerRole||"none";
   const adminOption=$("peopleNewRole")?.querySelector('option[value="admin"]');
   if(adminOption)adminOption.disabled=!result.canGrantAdmin;

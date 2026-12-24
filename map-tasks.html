@@ -365,6 +365,7 @@ body.plan-open .inside-nav{min-height:calc(100vh - 180px)}
 .uc-member-restricted #projectSettingsView>.settings-card:not(#projectPeopleCard){display:none!important}
 .uc-member-restricted #newPlanButton,.uc-member-restricted #newFolderButton,.uc-member-restricted #deleteTask,.uc-member-restricted #removePlan,.uc-member-restricted #renamePlan,.uc-member-restricted #movePlan,.uc-member-restricted #deleteProject,.uc-member-restricted #addChecklistItem,.uc-member-restricted .entry-remove,.uc-member-restricted .check-item button{display:none!important}
 .uc-client #openProjectReportBuilder,.uc-client #exportAllTasksPdf,.uc-client #exportSelectedTasksPdf,.uc-client .report-task-toolbar,.uc-client .report-task-select,.uc-client .task-export-actions,.uc-client #undoDrawing,.uc-client #clearDrawing,.uc-client #taskPhotoPhase,.uc-client #taskAddLink,.uc-client label[for="activityVideoInput"],.uc-client label[for="activityFileInput"],.uc-client label[for="imageUpload"],.uc-client label[for="projectPhotoUpload"],.uc-client label[for="projectFileUpload"],.uc-client label[for="projectSpecUpload"],.uc-client #printProject,.uc-client #downloadBackup,.uc-client .favorite{display:none!important}
+.uc-client .inside-nav-bottom,.uc-client #projectSettingsView{display:none!important}
 .uc-client #moveSelectedTaskPin[disabled]{display:none!important}
 .uc-client #tools [data-tool]:not([data-tool="pin"]):not([data-tool="select"]):not([data-tool="move"]){display:none!important}
 .pin.request-new{background:#ffce67;color:#171717}.pin.request-new.selected{background:#181818;color:#ffce67}
@@ -709,6 +710,7 @@ function renderPlanLibrary(){
  $('planEmpty').textContent=target.children.length?'':q?'No plans match your search.':'No drawings in this folder yet. Choose New plan to upload an image.';
 }
 function showProjectSection(name){
+ if(name==='settings'&&isClientRole())name='plans';
  document.body.classList.remove('plan-open','plan-focus','plan-tasks-hidden');
  $('focusPlan').textContent='⛶ Focus view';$('focusPlan').setAttribute('aria-pressed','false');
  $('toggleTaskPanel').textContent='Hide tasks';$('toggleTaskPanel').setAttribute('aria-pressed','false');
@@ -1459,4 +1461,4 @@ document.addEventListener('DOMContentLoaded',async()=>{
  <p id="peopleOwnPasswordError" class="people-error" role="alert"></p>
  <div class="people-dialog-buttons"><button class="btn" type="submit" id="peopleOwnPasswordSubmit">Update password</button><button class="btn outline" type="button" id="peopleOwnPasswordCancel">Cancel</button></div>
 </form>
-</div><script src="./map-people.js?v=20261224-passwordless1" defer></script></body></html>
+</div><script src="./map-people.js?v=20261224-clientsettings2" defer></script></body></html>
