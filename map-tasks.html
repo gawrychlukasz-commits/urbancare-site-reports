@@ -516,6 +516,33 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  #projectWorkspace>.project-header::before,.project-header-controls,.project-header-wordmark{display:none!important}
  #projectWorkspace>.project-header #workspaceTitle,#projectWorkspace>.project-header #workspaceSubtitle{color:#111!important}
 }
+
+/* Task photo viewer: full screen, uncut image, with a compact zoom/navigation bar. */
+#taskModal .activity-entry img[role="button"],#taskPhotoPreview[role="button"]{cursor:zoom-in}
+#taskModal .activity-entry img[role="button"]:focus-visible,#taskPhotoPreview[role="button"]:focus-visible{outline:3px solid #8ca500;outline-offset:3px}
+#taskPhotoViewer{box-sizing:border-box;position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;height:100dvh;background:#101010;color:#fff;overflow:hidden}
+#taskPhotoViewer[open]{display:flex;flex-direction:column}
+#taskPhotoViewer::backdrop{background:#101010}
+.photo-viewer-top,.photo-viewer-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;background:#161616;padding:8px 14px;z-index:2}
+.photo-viewer-top{padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid #3e3e3e}
+.photo-viewer-title{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-viewer-btn{display:inline-flex;justify-content:center;align-items:center;flex-shrink:0;min-width:44px;min-height:44px;border:1px solid #626262;border-radius:8px;background:#292929;color:#fff;padding:6px 12px;font-size:14px;line-height:1.2;cursor:pointer}
+.photo-viewer-btn:hover:not(:disabled),.photo-viewer-btn:focus-visible{background:#d8ff00;color:#111;border-color:#d8ff00}
+.photo-viewer-btn:disabled{opacity:.3;cursor:default}
+#photoViewerClose{font-size:25px}
+#photoViewerStage{position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-color:#555 #151515}
+#photoViewerStage[data-zoomed="true"]{cursor:grab}
+#photoViewerStage.dragging{cursor:grabbing}
+#photoViewerCanvas{display:flex;width:max-content;height:max-content;min-width:100%;min-height:100%;padding:8px}
+#photoViewerImage{display:block;flex:none;margin:auto;max-width:none;max-height:none;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#photoViewerImage:not([src]){display:none}
+#photoViewerMessage{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:18px;color:#ddd;pointer-events:none}
+#photoViewerMessage.hidden{display:none}
+.photo-viewer-bottom{justify-content:center;flex-wrap:wrap;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid #3e3e3e}
+#photoViewerCounter{font-variant-numeric:tabular-nums;min-width:46px;text-align:center;color:#ddd;font-size:13px}
+#photoViewerZoomOut,#photoViewerZoomIn{font-size:22px}
+@media(max-width:600px){.photo-viewer-top,.photo-viewer-bottom{padding-inline:8px;gap:5px}.photo-viewer-btn{padding:5px 9px}.photo-viewer-title{font-size:12px}#photoViewerCounter{font-size:12px;min-width:34px}#photoViewerFit{font-size:12px}}
+@media print{#taskPhotoViewer{display:none!important}}
 </style></head><body class="map-auth-locked uc-reports-restricted">
 <header class="top" id="mapBrandHeader" data-brand-image-key="banner"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions" id="mapHeaderAccountActions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="editBrandBanner" class="btn outline hidden" type="button" title="Workspace owner only">Edit header photo</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back hidden" id="backToReports" href="./">← Back to Reports</a></div></header>
 <main class="shell">
@@ -654,7 +681,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 <div style="margin-top:8px"><label>Status</label><select id="taskStatus"><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
 <div style="margin-top:8px"><label>Inspection category</label><select id="taskCategory"></select></div>
 <div style="margin-top:8px"><label>Observations / scope</label><textarea id="taskNotes" placeholder="Description, recommended work, access requirements, exclusions"></textarea></div>
-<div style="margin-top:8px"><label>Task photograph (optional)</label><input type="file" id="taskPhotoInput" accept="image/*"><img id="taskPhotoPreview" class="thumb" alt="Task attachment" style="display:none"></div>
+<div style="margin-top:8px"><label>Task photograph (optional)</label><input type="file" id="taskPhotoInput" accept="image/*"><img id="taskPhotoPreview" class="thumb" alt="Task attachment" role="button" tabindex="0" aria-label="Open task photograph in full screen" title="Open full-screen photo" style="display:none"></div>
 <div style="display:flex;gap:8px;margin:15px 0"><button class="btn danger" id="deleteTask">Delete pin</button><button class="btn outline" id="removeTaskPhoto">Remove photo</button></div>
 </div></div><div id="noTask" class="muted">Click an existing pin or add a new pin on your image to edit its details.</div>
 <div class="statusline" id="status">No project saved yet.</div>
@@ -695,6 +722,11 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
   </div>
  </div>
 </div>
+<dialog id="taskPhotoViewer" aria-labelledby="photoViewerTitle">
+ <div class="photo-viewer-top"><strong class="photo-viewer-title" id="photoViewerTitle">Task photo</strong><button type="button" class="photo-viewer-btn" id="photoViewerClose" aria-label="Close photo viewer" title="Close photo (Esc)" autofocus>×</button></div>
+ <div id="photoViewerStage" aria-label="Photograph viewing area"><div id="photoViewerCanvas"><img id="photoViewerImage" alt="Task photograph" draggable="false"></div><div id="photoViewerMessage" role="status" class="hidden"></div></div>
+ <div class="photo-viewer-bottom"><button type="button" class="photo-viewer-btn" id="photoViewerPrev" aria-label="Previous photo" title="Previous photo">‹</button><span id="photoViewerCounter" aria-live="polite">1 / 1</span><button type="button" class="photo-viewer-btn" id="photoViewerNext" aria-label="Next photo" title="Next photo">›</button><button type="button" class="photo-viewer-btn" id="photoViewerZoomOut" aria-label="Zoom out" title="Zoom out">−</button><button type="button" class="photo-viewer-btn" id="photoViewerFit" title="Fit entire photo">Fit</button><button type="button" class="photo-viewer-btn" id="photoViewerZoomIn" aria-label="Zoom in" title="Zoom in">+</button></div>
+</dialog>
 <div id="clientRequestDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="clientRequestHeading"><form id="clientRequestForm" class="people-dialog"><div class="people-dialog-top"><h2 id="clientRequestHeading">New maintenance request</h2><button type="button" id="clientRequestCancel" class="btn outline">Cancel</button></div><p class="muted">Tell URBANCARE what needs attention at the selected location. You can add photos and comments after submitting.</p><label for="clientRequestTitle">What needs attention?</label><input id="clientRequestTitle" required maxlength="150" placeholder="e.g. Glass cleaning required"><label for="clientRequestCategory">Category (optional)</label><select id="clientRequestCategory"></select><label for="clientRequestDetails">Details (optional)</label><textarea id="clientRequestDetails" maxlength="2000" rows="4" placeholder="Describe the issue, location or work required"></textarea><p id="clientRequestError" class="people-error" role="alert"></p><button type="submit" class="btn" id="clientRequestSubmit">Submit maintenance request</button></form></div>
 <div id="projectReportBuilder" class="report-builder-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reportBuilderHeading">
  <div class="report-builder-window">
@@ -831,7 +863,7 @@ async function discardAndReload(id){
 window.UCMapWork={isDirty:projectIsDirty,isSaving:()=>savingCount>0||!!saveTimer||openingProject,retrySave:()=>save(),reloadCurrent:reloadCurrentCloudProject,discardAndReload};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&projectIsDirty())void save().catch(e=>console.warn('Background autosave pending',e.message))});
 window.addEventListener('pagehide',()=>{if(project&&projectIsDirty())void save().catch(()=>{})});
-function resizeImage(file,max=2000){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.85))};image.src=reader.result};reader.readAsDataURL(file)})}
+function resizeImage(file,max=2000,quality=.85){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Could not read image'));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('Invalid image'));image.onload=()=>{const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);c.getContext('2d').drawImage(image,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',quality))};image.src=reader.result};reader.readAsDataURL(file)})}
 async function choose(id,{autoOpenClientPlan=true}={}){
  if(openingProject)return;openingProject=true;
  try{
@@ -1338,7 +1370,96 @@ function selectedTask(){return project?.tasks.find(t=>t.id===selected)}
 $('modalEditorSlot').appendChild($('taskDetail'));
 $('noTask').textContent='Select a task or pin to open its detailed record.';
 let taskModalOpen=false;
+/* A viewer uses existing saved images only; it never edits the task or the photo. */
+(function setupTaskPhotoViewer(){
+ const viewer=$('taskPhotoViewer'),stage=$('photoViewerStage'),image=$('photoViewerImage'),message=$('photoViewerMessage');
+ const prev=$('photoViewerPrev'),next=$('photoViewerNext'),zoomIn=$('photoViewerZoomIn'),zoomOut=$('photoViewerZoomOut'),fit=$('photoViewerFit');
+ let photos=[],index=0,zoom=1,trigger=null,drag=null;
+ const selector='#modalActivity .activity-entry img[role="button"],#taskPhotoPreview';
+ function messageText(text){message.textContent=text;message.classList.toggle('hidden',!text)}
+ function controls(){
+  $('photoViewerCounter').textContent=(index+1)+' / '+photos.length;
+  prev.disabled=index<=0;next.disabled=index>=photos.length-1;
+  const ready=!!(image.naturalWidth&&image.naturalHeight);
+  zoomOut.disabled=!ready||zoom<=1;zoomIn.disabled=!ready||zoom>=4;fit.disabled=!ready||zoom===1;
+  fit.textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';
+  stage.dataset.zoomed=String(zoom>1);
+ }
+ function layout(preserveCenter=false){
+  if(!viewer.open||!image.naturalWidth||!image.naturalHeight||!stage.clientWidth||!stage.clientHeight)return;
+  const old=image.getBoundingClientRect(),area=stage.getBoundingClientRect();
+  const px=preserveCenter&&old.width?Math.max(0,Math.min(1,(area.left+stage.clientWidth/2-old.left)/old.width)):.5;
+  const py=preserveCenter&&old.height?Math.max(0,Math.min(1,(area.top+stage.clientHeight/2-old.top)/old.height)):.5;
+  const scale=Math.min(Math.max(1,stage.clientWidth-16)/image.naturalWidth,Math.max(1,stage.clientHeight-16)/image.naturalHeight)*zoom;
+  image.style.width=Math.max(1,Math.floor(image.naturalWidth*scale))+'px';
+  image.style.height=Math.max(1,Math.floor(image.naturalHeight*scale))+'px';
+  const now=image.getBoundingClientRect();
+  stage.scrollLeft+=now.left+now.width*px-(area.left+stage.clientWidth/2);
+  stage.scrollTop+=now.top+now.height*py-(area.top+stage.clientHeight/2);
+  controls();
+ }
+ function changeZoom(value){
+  if(!image.naturalWidth)return;
+  zoom=Math.max(1,Math.min(4,value));layout(true);controls();
+ }
+ function showPhoto(i){
+  if(i<0||i>=photos.length)return;
+  index=i;zoom=1;
+  const item=photos[index];
+  $('photoViewerTitle').textContent=item.name||'Task photo';
+  image.alt=item.name||'Task photograph';image.removeAttribute('src');image.style.width='';image.style.height='';
+  stage.scrollLeft=0;stage.scrollTop=0;messageText('Loading photo…');controls();
+  image.onerror=()=>{messageText('Unable to display this photo.');image.removeAttribute('src');controls()};
+  image.onload=()=>{messageText('');layout();controls()};
+  image.src=item.src;
+  if(image.complete&&image.naturalWidth){messageText('');layout();controls()}
+ }
+ function openPhoto(thumb){
+  if(viewer.open||!thumb.getAttribute('src'))return;
+  trigger=thumb;
+  const feed=Array.from($('modalActivity').querySelectorAll('img[role="button"]')).filter(el=>el.getAttribute('src'));
+  photos=feed.map(el=>({src:el.src,name:el.dataset.photoName||'Task photograph',element:el}));
+  let i=photos.findIndex(item=>item.element===thumb);
+  if(i<0)i=photos.findIndex(item=>item.src===thumb.src);
+  if(i<0){photos.unshift({src:thumb.src,name:thumb.dataset.photoName||'Original task photograph',element:thumb});i=0}
+  viewer.showModal();showPhoto(i);$('photoViewerClose').focus({preventScroll:true});
+ }
+ const modal=$('taskModal');
+ modal.addEventListener('click',e=>{const thumb=e.target.closest?.(selector);if(thumb){e.preventDefault();openPhoto(thumb)}});
+ modal.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.(selector)){e.preventDefault();openPhoto(e.target)}});
+ $('photoViewerClose').onclick=()=>viewer.close();
+ viewer.addEventListener('cancel',e=>{e.preventDefault();viewer.close()});
+ viewer.addEventListener('close',()=>{
+  image.onload=null;image.onerror=null;image.removeAttribute('src');photos=[];drag=null;stage.classList.remove('dragging');
+  if(trigger?.isConnected)trigger.focus({preventScroll:true});else if(taskModalOpen)$('closeTaskModal').focus({preventScroll:true});
+  trigger=null;
+ });
+ viewer.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();viewer.close()}
+  else if(e.key==='ArrowLeft'&&e.target!==stage){e.preventDefault();showPhoto(index-1)}
+  else if(e.key==='ArrowRight'&&e.target!==stage){e.preventDefault();showPhoto(index+1)}
+ });
+ prev.onclick=()=>showPhoto(index-1);next.onclick=()=>showPhoto(index+1);
+ zoomIn.onclick=()=>changeZoom(zoom*1.5);zoomOut.onclick=()=>changeZoom(zoom/1.5);fit.onclick=()=>changeZoom(1);
+ stage.addEventListener('dblclick',()=>changeZoom(zoom===1?2:1));
+ stage.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();changeZoom(e.deltaY<0?zoom*1.15:zoom/1.15)}},{passive:false});
+ // Touch devices pan with native scrolling; desktop users can also drag the zoomed photo.
+ stage.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||zoom<=1)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop};
+  stage.setPointerCapture(e.pointerId);stage.classList.add('dragging');e.preventDefault();
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  stage.scrollLeft=drag.left+drag.x-e.clientX;stage.scrollTop=drag.top+drag.y-e.clientY;
+ });
+ function endDrag(e){if(!drag||e.pointerId!==drag.id)return;drag=null;stage.classList.remove('dragging');if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId)}
+ stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);stage.addEventListener('lostpointercapture',endDrag);
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>layout(true)).observe(stage);
+ else window.addEventListener('resize',()=>layout(true));
+})();
 function closeTaskModal(){
+ if($('taskPhotoViewer').open)$('taskPhotoViewer').close();
  taskModalOpen=false;
  $('taskModal').classList.add('hidden');document.body.classList.remove('task-modal-open');
  scheduleSave();
@@ -1360,7 +1481,7 @@ $('moveSelectedTaskPin').onclick=()=>{
 };
 $('closeTaskModal').onclick=closeTaskModal;
 $('taskModal').addEventListener('click',e=>{if(e.target===$('taskModal'))closeTaskModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&taskModalOpen)closeTaskModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&taskModalOpen&&!$('taskPhotoViewer').open)closeTaskModal()});
 function renderModalExtras(){
  const t=selectedTask();if(!t)return;
  $('modalTaskHeading').textContent='Task #'+t.number;
@@ -1403,7 +1524,7 @@ function renderModalExtras(){
   row.append(top);
   if(entry.text){const p=document.createElement('p');p.textContent=entry.text;row.append(p)}
   if(entry.image){
-   const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';img.loading='lazy';row.append(img);
+   const img=document.createElement('img');img.src=entry.image;img.alt='Task activity photo';img.loading='lazy';img.setAttribute('role','button');img.tabIndex=0;img.dataset.photoName=entry.text||'Task photograph';img.setAttribute('aria-label','Open full-screen photo: '+img.dataset.photoName);img.title='Open full-screen photo';row.append(img);
    if(entry.type==='photo'&&entry.id!=='legacy'){
     const label=document.createElement('label');label.className='activity-photo-stage';label.textContent='Photograph stage  ';
     const select=document.createElement('select');select.setAttribute('aria-label','Choose before or after for this photograph');
@@ -1436,7 +1557,7 @@ $('activityPhotoInput').onchange=async e=>{
  const task=selectedTask();if(!task)return;
  const targetId=task.id,files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));e.target.value='';
  for(const file of files){
-  try{const img=await resizeImage(file,1300);const current=project.tasks.find(t=>t.id===targetId);if(!current)break;
+  try{const img=await resizeImage(file,2400,.9);const current=project.tasks.find(t=>t.id===targetId);if(!current)break;
    (current.activity||(current.activity=[])).push({id:uuid(),type:'photo',image:img,text:file.name,phase:isClientRole()?'':($('taskPhotoPhase')?.value||''),created:Date.now(),...activityIdentity()});
   }catch(err){alert('Could not add '+file.name+': '+err.message)}
  }
@@ -1493,7 +1614,7 @@ $('activityFileInput').onchange=()=>addLocalAttachments('activityFileInput','fil
 
 function editTask(key,value){if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can edit existing task details. You can add comments and photos.');return}const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
 for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
-$('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,1300);renderDetail();renderModalExtras();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
+$('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,2400,.9);renderDetail();renderModalExtras();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
 $('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();renderModalExtras();scheduleSave()};
 $('deleteTask').onclick=()=>{const t=selectedTask();if(!t||!confirm('Delete task '+t.number+' and its photo?'))return;project.tasks=project.tasks.filter(x=>x.id!==selected);selected=null;closeTaskModal();render();scheduleSave()};
 $('taskFilter').onchange=renderTasks;
