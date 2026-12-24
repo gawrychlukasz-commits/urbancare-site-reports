@@ -412,10 +412,39 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
  #planEditor .stage{width:100%!important;margin:0}
  #planEditor .side{max-height:none;overflow:visible}
 }
+
+/* Owner-managed project covers and workspace header banner. Images never change layout dimensions. */
+.top.has-brand-image{background-color:#222;background-image:linear-gradient(90deg,#141414c9,#14141475 50%,#141414d9),var(--uc-brand-image);background-position:center;background-size:cover;color:white}
+.top.has-brand-image .brand,.top.has-brand-image .brand small,.top.has-brand-image .map-account-email,.top.has-brand-image .back,.top.has-brand-image .map-save-status{color:#fff}
+.top.has-brand-image .map-save-status[data-state="saved"]{color:#dcffbf}
+.top.has-brand-image .map-save-status[data-state="error"]{color:#ffb7ae}
+.project-card.has-brand-image{background-color:#2a2a2a;background-image:linear-gradient(125deg,#111c,#1116 56%,#111c),var(--uc-brand-image);background-position:center;background-size:cover;color:#fff;border-color:#444}
+.project-card.has-brand-image .sub,.project-card.has-brand-image .taskstats{color:#f0f0f0}
+.project-card.has-brand-image .status{background:#f9fff4}
+.project-card.has-brand-image .favorite{color:#fff}.project-card.has-brand-image .favorite.on{color:#d8ff00}
+.project-card .brand-cover-edit{align-self:flex-start;min-height:30px;font-size:11px;padding:4px 10px;margin-top:2px;background:#fff;color:#151515;border-color:#aaa}
+#projectWorkspace>.headerline.has-brand-image{background-color:#f7f7f5;background-image:linear-gradient(90deg,#f7f7f5ed 3%,#f7f7f5de 48%,#f7f7f58c),var(--uc-brand-image);background-size:cover;background-position:center}
+#brandImageDialog .brand-image-preview{height:180px;display:grid;place-items:center;background:#f4f4f2;border:1px dashed #bbb;border-radius:8px;overflow:hidden}
+#brandImageDialog .brand-image-preview img{width:100%;height:100%;object-fit:cover;min-height:0}
+#brandImageDialog[data-kind="banner"] .brand-image-preview{height:112px}
+#brandImageDialog .people-dialog-buttons{justify-content:flex-start}
+@media(max-width:760px){#editBrandBanner{min-height:35px;font-size:11px}.project-card .brand-cover-edit{min-height:40px;padding:7px 13px}}
+@media print{.top.has-brand-image,#projectWorkspace>.headerline.has-brand-image,.project-card.has-brand-image{background-image:none!important;color:#111}}
 </style><link rel="stylesheet" href="./map-mobile.css?v=20261224-fitplan1"></head><body class="map-auth-locked uc-reports-restricted">
-<header class="top"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back hidden" id="backToReports" href="./">← Back to Reports</a></div></header>
+<header class="top" id="mapBrandHeader" data-brand-image-key="banner"><div class="brand">URBANCARE<small>EXTERIOR PROPERTY CARE / MAP & TASKS</small></div><div class="actions map-account-actions"><span id="mapCloudStatus" class="map-save-status" role="status" aria-live="polite">Loading projects…</span><span id="mapAccountEmail" class="map-account-email hidden"></span><button id="mapRecoveryExport" class="btn outline hidden" type="button">Export recovery copy</button><button id="mapConflictReload" class="btn outline hidden" type="button">Open latest version</button><button id="editBrandBanner" class="btn outline hidden" type="button" title="Workspace owner only">Edit header photo</button><button id="mapCloudSignOut" class="btn outline hidden" type="button">Sign out</button><a class="back hidden" id="backToReports" href="./">← Back to Reports</a></div></header>
 <main class="shell">
  <section id="mapLoginGate" class="map-login-gate"><div class="map-login-card"><img class="map-login-logo" src="./urbancare-wordmark.png" alt="URBANCARE"><h1 id="mapLoginTitle">Loading projects…</h1><p id="mapLoginHint">Opening your online workspace.</p><button id="mapCloudConnect" type="button" class="btn hidden">Sign in</button><button id="mapRetry" class="btn outline hidden" type="button">Try again</button></div></section>
+ <div id="brandImageDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="brandImageHeading">
+ <form id="brandImageForm" class="people-dialog">
+  <div class="people-dialog-top"><h2 id="brandImageHeading">Background photo</h2><button id="brandImageCancel" type="button" class="btn outline">Cancel</button></div>
+  <p id="brandImageDescription" class="muted">Choose a picture to display.</p>
+  <div class="brand-image-preview"><img id="brandImagePreview" alt="Background image preview" hidden><span id="brandImageEmpty" class="muted">No picture selected</span></div>
+  <label for="brandImageInput">Choose a photo</label><input id="brandImageInput" type="file" accept="image/jpeg,image/png,image/webp">
+  <p class="muted">JPG, PNG or WebP. Images are resized for fast loading; a landscape photo works best.</p>
+  <p id="brandImageStatus" class="people-error" role="status" aria-live="polite"></p>
+  <div class="people-dialog-buttons"><button id="brandImageSave" type="submit" class="btn" disabled>Save photo</button><button id="brandImageRemove" type="button" class="btn danger hidden">Remove photo</button></div>
+ </form>
+</div>
  <div id="createProjectDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="createProjectHeading"><form class="people-dialog" id="createProjectForm"><div class="people-dialog-top"><h2 id="createProjectHeading">New project</h2><button class="btn outline" type="button" id="createProjectCancel">Cancel</button></div><label for="createProjectName">Project name</label><input id="createProjectName" required maxlength="150" placeholder="Project name"><label for="createProjectClient">Client / venue</label><input id="createProjectClient" maxlength="150" list="clientList" placeholder="Client or venue"><label for="createProjectSite">Site</label><input id="createProjectSite" maxlength="150" placeholder="Site or address"><label for="createProjectService">Service</label><select id="createProjectService"></select><p id="createProjectError" class="people-error" role="alert"></p><button id="createProjectSubmit" class="btn" type="submit">Create project</button></form></div>
  <section id="projectHome" class="project-home hidden">
  <div class="home-title"><div><div class="eyebrow">URBANCARE REPORTS / PROJECTS</div><h1>Projects <span id="homeCount" class="muted"></span></h1><p>Site drawings, image markups and task records. Choose a project to continue.</p></div><button class="btn" type="button" id="homeNewProject">+ New project</button></div>
@@ -428,7 +457,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 </section>
 <div id="projectWorkspace" class="hidden">
 <div class="headerline"><div><div class="eyebrow">URBANCARE / PROJECT WORKSPACE</div><h1 id="workspaceTitle">Project</h1><p id="workspaceSubtitle">Plans, site photographs, task pins and observations.</p></div>
-<div class="actions"><button class="btn outline" type="button" id="backToProjects">← Projects</button><button class="btn outline" id="newProject">+ New project</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
+<div class="actions"><button class="btn outline" type="button" id="backToProjects">← Projects</button><button class="btn outline" id="newProject">+ New project</button><button class="btn outline hidden" id="editProjectCover" type="button" title="Workspace owner only">Edit cover photo</button><button class="btn outline" id="downloadBackup">Export project</button><button class="btn outline" id="printProject">Print / PDF</button></div></div>
 
 <div class="project-inside">
 <nav class="inside-nav no-print" aria-label="Project sections">
@@ -1480,14 +1509,14 @@ async function openRequestedLink(){
  }catch(err){state('Could not open linked request: '+err.message,'error')}
 }
 function showHome(){document.body.classList.remove('uc-client','uc-member-restricted');$('projectHome').classList.remove('hidden');$('projectWorkspace').classList.add('hidden');window.UCMapCloud?.updateReportsNavigation();renderProjectCards();window.scrollTo({top:0,behavior:'instant'})}
-function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27)}
+function showWorkspaceHeader(){$('workspaceTitle').textContent=project?.title||'Project';$('workspaceSubtitle').textContent=[project?.client,project?.site].filter(Boolean).join(' · ')||'Plans, drawings and observations';$('insideProjectLabel').textContent=(project?.title||'PROJECT').slice(0,27);window.UCMapBranding?.decorateProject(project)}
 function showWorkspace(){$('projectHome').classList.add('hidden');$('projectWorkspace').classList.remove('hidden');window.UCMapCloud?.updateReportsNavigation();showWorkspaceHeader();window.scrollTo({top:0,behavior:'instant'})}
 function renderProjectCards(){
  const root=$('projectCards');if(!root)return;
  const search=$('homeSearch').value.trim().toLowerCase(),filter=$('homeStatus').value,sort=$('homeSort').value;
  let rows=all.filter(p=>(filter==='all'||(p.projectStatus||'current')===filter)&&[p.title,p.client,p.site,p.service].join(' ').toLowerCase().includes(search));
  rows.sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite)||(sort==='name'?String(a.title||'').localeCompare(String(b.title||'')):sort==='created'?Number(b.created||0)-Number(a.created||0):Number(b.updated||0)-Number(a.updated||0)));
- $('homeCount').textContent='('+all.length+')';root.replaceChildren();
+ $('homeCount').textContent='('+all.length+')';window.UCMapBranding?.beginCards();root.replaceChildren();
  if(!rows.length){const empty=document.createElement('div');empty.className='home-empty';empty.textContent=all.length?'No projects match the current search or filter.':'No projects in this workspace. Select New project to start.';root.append(empty);return}
  for(const p of rows){
   const card=document.createElement('article');card.className='project-card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open project '+(p.title||'Untitled project'));
@@ -1501,6 +1530,7 @@ function renderProjectCards(){
   fav.onclick=async event=>{event.stopPropagation();try{const full=p.__cloudOnly?await window.UCMapCloud.open(p.id):p;full.favorite=!full.favorite;await dbPut(full);await reloadProjects()}catch(e){alert('Could not update project: '+e.message)}};card.append(fav);
   card.onclick=()=>choose(p.id).catch(e=>alert(e.message));
   card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(p.id).catch(err=>alert(err.message))}};
+  window.UCMapBranding?.decorateCard(card,p);
   root.append(card);
  }
 }
@@ -1530,7 +1560,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-clientnav4" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-clientnav4" defer></script><script src="./map-cloud-sync.js?v=20261224-clientnav4" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261224-clientnav4" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-clientnav4" defer></script><script src="./map-cloud-sync.js?v=20261224-branding1" defer></script><script src="./map-branding.js?v=20261224-branding1" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>

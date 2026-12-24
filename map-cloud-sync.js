@@ -22,6 +22,7 @@ const updateLabel=(message,level="normal")=>{
  for(const id of ["homeNewProject","newProject","importProject"])if($(id))$(id).disabled=!active||!workspaceOwner;
 };
 function showGate(title,hint,signIn=false){
+ window.UCMapBranding?.reset();
  document.body.classList.add("map-auth-locked");
  $("projectHome")?.classList.add("hidden");$("projectWorkspace")?.classList.add("hidden");
  $("mapLoginGate")?.classList.remove("hidden");$("mapLoginTitle").textContent=title;$("mapLoginHint").textContent=hint;
@@ -182,6 +183,33 @@ function updateReportsNavigation(){
  $("backToReports")?.classList.toggle("hidden",!allowed);
 }
 function identity(){return user?{id:user.id,email:String(user.email||"").toLowerCase()}:null}
+// Branding is deliberately separate from the project document and editable by the workspace owner only.
+function canEditBrandImage(projectId=null){return !!(active&&workspaceOwner&&(!projectId||role(projectId)==='owner'))}
+function brandImageKey(projectId){return projectId?"project:"+projectId:"banner"}
+async function listBrandImages(){
+ requireSession();
+ const {data,error}=await client.from("map_brand_images").select("image_key,project_id,updated_at");
+ if(error)throw Error(error.message);return data||[];
+}
+async function getBrandImage(key){
+ requireSession();
+ const {data,error}=await client.from("map_brand_images").select("image_key,image_data,updated_at").eq("image_key",key).maybeSingle();
+ if(error)throw Error(error.message);return data||null;
+}
+async function putBrandImage(projectId,image){
+ requireSession();if(!canEditBrandImage(projectId))throw Error("Only the workspace owner can change background photos.");
+ if(typeof image!=="string"||image.length>700000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image))throw Error("Invalid background photo.");
+ const row={image_key:brandImageKey(projectId),project_id:projectId||null,image_data:image,updated_at:new Date().toISOString()};
+ const {data,error}=await client.from("map_brand_images").upsert(row,{onConflict:"image_key"}).select("image_key,project_id,updated_at").single();
+ if(error)throw Error(error.message);return data;
+}
+async function deleteBrandImage(projectId){
+ requireSession();if(!canEditBrandImage(projectId))throw Error("Only the workspace owner can remove background photos.");
+ const key=brandImageKey(projectId);
+ const {data,error}=await client.from("map_brand_images").delete().eq("image_key",key).select("image_key").maybeSingle();
+ if(error)throw Error(error.message);if(!data)throw Error("Photo was not removed. Refresh and check your access.");
+ return key;
+}
 async function listRows(){
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at,created_at,favorite:doc->>favorite").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to load projects: "+error.message);
@@ -210,7 +238,7 @@ async function recoverOne(backup,row){
 function summaryRows(rows){return rows.map(row=>({id:row.id,title:row.title,client:row.client,site:row.site,service:row.service,projectStatus:row.project_status,plans:[],tasks:[],marks:[],cloudPlanCount:row.plan_count,cloudTaskCount:row.task_count,__cloudOnly:true,favorite:row.favorite===true||row.favorite==='true',updated:Date.parse(row.updated_at)||0,created:Date.parse(row.created_at)||0}))}
 async function allProjects(){
  requireSession();await refreshWorkspaceOwner();await refreshRoles();
- const rows=await listRows();remember(rows);return summaryRows(rows);
+ const rows=await listRows();remember(rows);void window.UCMapBranding?.refresh();return summaryRows(rows);
 }
 // Recovery is independent of the online project list. It runs only at home and never blocks sign-in.
 async function recoverDeviceProjects(){
@@ -409,5 +437,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canViewClassicReports,updateReportsNavigation,identity,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
+window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canViewClassicReports,updateReportsNavigation,identity,canEditBrandImage,listBrandImages,getBrandImage,putBrandImage,deleteBrandImage,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();
