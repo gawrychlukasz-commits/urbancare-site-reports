@@ -26,7 +26,7 @@ function showGate(title,hint,signIn=false){
  document.body.classList.add("map-auth-locked");
  $("projectHome")?.classList.add("hidden");$("projectWorkspace")?.classList.add("hidden");
  $("mapLoginGate")?.classList.remove("hidden");$("mapLoginTitle").textContent=title;$("mapLoginHint").textContent=hint;
- $("mapCloudConnect")?.classList.toggle("hidden",!signIn);$("mapRetry")?.classList.toggle("hidden",signIn);
+ $("mapCloudConnect")?.classList.toggle("hidden",!signIn);$("mapForgotPassword")?.classList.toggle("hidden",!signIn);$("mapRetry")?.classList.toggle("hidden",signIn);
 }
 function unlock(){document.body.classList.remove("map-auth-locked");$("mapLoginGate")?.classList.add("hidden");showHome()}
 function requireSession(){if(!active||!client||!user)throw Error("Sign in to access your projects.")}
