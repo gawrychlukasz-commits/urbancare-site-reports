@@ -7,7 +7,7 @@
 const supabaseUrl="https://ysztlxvekbnqoikkvuii.supabase.co";
 const publishableKey="sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji";
 const bucket="map-project-files";
-let client=null,user=null,active=false,loading=false,workspaceOwner=false,importingLocal=false,recoveryScanned=false,checking=false,refreshing=false,needsRetry=false;const conflicts=new Set(),contentKnown=new Map();
+let client=null,user=null,active=false,loading=false,workspaceOwner=false,importingLocal=false,recoveryScanned=false,checking=false,refreshing=false,needsRetry=false,authListenerAttached=false,accessReloading=false;const conflicts=new Set(),contentKnown=new Map();
 const versions=new Map(),mediaCache=new Map(),writes=new Map(),roles=new Map(),owners=new Map(),notifyLast=new Map(),notifying=new Set();
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").trim();
@@ -29,10 +29,29 @@ function showGate(title,hint,signIn=false){
  $("mapCloudConnect")?.classList.toggle("hidden",!signIn);$("mapForgotPassword")?.classList.toggle("hidden",!signIn);$("mapRetry")?.classList.toggle("hidden",signIn);
 }
 function unlock(){document.body.classList.remove("map-auth-locked");$("mapLoginGate")?.classList.add("hidden");showHome()}
-function requireSession(){if(!active||!client||!user)throw Error("Sign in to access your projects.")}
+function requireSession(){if(!active||!client||!user||accessReloading)throw Error("Sign in to access your projects.")}
+// Auth storage is shared across tabs. Never leave one account's project visible
+// after the underlying Supabase session switches to another account or is revoked.
+function lockAndReload(message){
+ if(accessReloading)return;
+ accessReloading=true;active=false;workspaceOwner=false;user=null;
+ roles.clear();owners.clear();versions.clear();mediaCache.clear();contentKnown.clear();conflicts.clear();notifyLast.clear();
+ clearTimeout(saveTimer);saveTimer=null;project=null;
+ for(const id of ["taskModal","projectReportBuilder","createProjectDialog","peopleAddDialog","peopleCredentials","peopleOwnPasswordDialog","clientRequestDialog"])$(id)?.classList.add("hidden");
+ updateLabel(message,"error");showGate("Access changed",message);
+ setTimeout(()=>window.location.reload(),0);
+}
+function attachAuthListener(){
+ if(authListenerAttached)return;
+ authListenerAttached=true;
+ client.auth.onAuthStateChange((_event,session)=>{
+  if(active&&user&&session?.user?.id!==user.id)lockAndReload("Your sign-in has changed. Reloading your authorised projects.");
+ });
+}
 async function ready(){
  if(!client)client=await window.UCCloud?.init?.();
  if(!client)throw Error("Website sign-in service unavailable");
+ attachAuthListener();
  const {data:session,error:sessionError}=await client.auth.getSession();
  if(sessionError)throw Error(sessionError.message);
  if(!session?.session)return false;
@@ -116,12 +135,9 @@ async function fileReference(value,projectId){
  if(error&&!/already exists|duplicate|409|conflict/i.test(String(error.message||"")+" "+String(error.statusCode||"")))throw Error("Attachment upload failed: "+error.message);
  mediaCache.set(cacheKey,{_uc_media:path});return {_uc_media:path};
 }
-async function remoteDocument(p){
- const value=JSON.parse(JSON.stringify(p));
- for(const key of ["__cloudVersion","__cloudOnly","__localOnly","__cloudPending","__cloudDirty","__accountId","__recovery"])delete value[key];
- if(value.plans?.length){value.image="";value.tasks=[];value.marks=[]}
+async function remoteValue(value,projectId){
  const traverse=async(node)=>{
-  if(typeof node==="string"&&/^data:[^,]+,/.test(node))return fileReference(node,p.id);
+  if(typeof node==="string"&&/^data:[^,]+,/.test(node))return fileReference(node,projectId);
   if(Array.isArray(node))return Promise.all(node.map(traverse));
   if(node&&typeof node==="object"){
    if(node._uc_media)return node;
@@ -129,7 +145,40 @@ async function remoteDocument(p){
   }
   return node;
  };
- return traverse(value);
+ return traverse(JSON.parse(JSON.stringify(value)));
+}
+async function remoteDocument(p){
+ const value=JSON.parse(JSON.stringify(p));
+ for(const key of ["__cloudVersion","__cloudOnly","__localOnly","__cloudPending","__cloudDirty","__accountId","__recovery"])delete value[key];
+ if(value.plans?.length){value.image="";value.tasks=[];value.marks=[]}
+ return remoteValue(value,p.id);
+}
+// A restricted member may change tasks, not the underlying drawing, settings or
+// old activity. Keep the exact server representation (including legacy inline
+// images) for immutable data and upload only new task/activity attachments.
+async function restrictedDocument(p,base,access,accountId){
+ const value=JSON.parse(JSON.stringify(base));
+ if(!Array.isArray(value.plans)||!Array.isArray(p.plans)||value.plans.length!==p.plans.length)throw Error("The plan structure has changed. Reopen the project before saving.");
+ for(let i=0;i<value.plans.length;i++){
+  const stored=value.plans[i],draft=p.plans[i];
+  if(!stored.id||stored.id!==draft.id)throw Error("The plan structure has changed. Reopen the project before saving.");
+  const before=stored.tasks||[],after=draft.tasks||[];
+  if(!Array.isArray(before)||!Array.isArray(after)||after.length<before.length)throw Error("Existing tasks cannot be removed.");
+  const merged=[];
+  for(let j=0;j<after.length;j++){
+   const next=after[j];
+   if(j>=before.length){merged.push(await remoteValue(next,p.id));continue}
+   const old=before[j];
+   if(!next||old.id!==next.id)throw Error("Existing tasks cannot be removed or reordered.");
+   const task=JSON.parse(JSON.stringify(old)),oldActivity=old.activity||[],newActivity=next.activity||[];
+   if(!Array.isArray(oldActivity)||!Array.isArray(newActivity)||newActivity.length<oldActivity.length||oldActivity.some((entry,k)=>entry.id!==newActivity[k]?.id))throw Error("Previous task activity cannot be removed or reordered.");
+   if(access==="client"&&old.status==="new_request"&&old.requesterId===accountId){task.x=next.x;task.y=next.y;}
+   if(newActivity.length>oldActivity.length)task.activity=[...oldActivity,...await remoteValue(newActivity.slice(oldActivity.length),p.id)];
+   merged.push(task);
+  }
+  stored.tasks=merged;
+ }
+ return value;
 }
 function toDataUri(blob){
  return new Promise((resolve,reject)=>{
@@ -213,13 +262,14 @@ async function deleteBrandImage(projectId){
 async function listRows(){
  const {data,error}=await client.from("map_projects").select("id,owner_id,title,client,site,service,project_status,plan_count,task_count,version,updated_at,created_at,favorite:doc->>favorite").order("updated_at",{ascending:false}).limit(500);
  if(error)throw Error("Unable to load projects: "+error.message);
- return data||[];
+ return (data||[]).filter(r=>r.owner_id===user?.id||roles.has(r.id));
 }
 function remember(rows){for(const r of rows){versions.set(r.id,r.version);owners.set(r.id,r.owner_id);if(!summaryEmpty(r))contentKnown.set(r.id,true)}}
 async function rowFor(id){
  const {data,error}=await client.from("map_projects").select("doc,version,owner_id").eq("id",id).single();
  if(error)throw Error("Unable to open project: "+error.message);
  if(!data?.doc||data.doc.id!==id)throw Error("Invalid project record");
+ if(data.owner_id!==user?.id&&!roles.has(id))throw Error("This project is not available to the signed-in account.");
  owners.set(id,data.owner_id);versions.set(id,data.version);contentKnown.set(id,hasContent(data.doc));return data;
 }
 function normalize(p){if(typeof migratePlans==="function")migratePlans(p);else p.plans=p.plans||[];return p}
@@ -295,10 +345,12 @@ async function putImpl(p){
  try{await localPut(p)}catch(error){updateLabel("Device backup unavailable; saving to cloud: "+error.message)}
  try{
   const original=Number.isInteger(p.__cloudVersion)?p.__cloudVersion:0;
-  const doc=await remoteDocument(p);
   const access=role(p.id),restricted=access==='user'||access==='client';
-  if(role(p.id)==='none'&&owners.has(p.id))throw Error('Your access to this project has been removed.');
-  const {data,error}=access==='client'
+  if(access==='none'&&(owners.has(p.id)||!workspaceOwner))throw Error('Your access to this project has been removed.');
+  const base=restricted?await rowFor(p.id):null;
+  const stale=restricted&&Number(base.version)!==original;
+  const doc=stale?null:restricted?await restrictedDocument(p,base.doc,access,user.id):await remoteDocument(p);
+  const {data,error}=stale?{data:-1,error:null}:access==='client'
    ?await saveClientDocument(p.id,original,doc)
    :restricted?await client.rpc('member_save_map_project',{p_id:p.id,p_expected_version:original,p_doc:doc})
    :await client.rpc('save_map_project',{
@@ -378,12 +430,14 @@ async function checkRemote(){
  if(!active||!inProject()||checking||writes.size||document.hidden)return;
  checking=true;
  try{
-  const id=project.id,work=window.UCMapWork;void notifyRequests(id);
-  if(conflicts.has(id))return;
-  if(work?.isDirty?.()){if(!work?.isSaving?.())await work?.retrySave?.().catch(()=>{});return}
+  const id=project.id,work=window.UCMapWork;
   const {data,error}=await client.from("map_projects").select("version").eq("id",id).maybeSingle();
   if(error){updateLabel("Connection interrupted — retrying automatically","error");return}
-  if(!data){updateLabel("Project no longer available.","error");return}
+  if(!data){lockAndReload("This project is no longer available to your account.");return}
+  if(!active||!inProject()||project.id!==id)return;
+  void notifyRequests(id);
+  if(conflicts.has(id))return;
+  if(work?.isDirty?.()){if(!work?.isSaving?.())await work?.retrySave?.().catch(()=>{});return}
   if(!inProject()||project.id!==id||work?.isDirty?.()||work?.isSaving?.())return;
   if(Number(data.version)!==Number(project.__cloudVersion)){
    if(document.body.classList.contains("task-modal-open")){updateLabel("New edits available — close this task to load them");return}
