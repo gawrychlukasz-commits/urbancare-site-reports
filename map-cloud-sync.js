@@ -416,6 +416,15 @@ async function notifyRequests(id,afterSave=false){
  catch(e){console.warn("Request alert queued for retry")}
  finally{notifying.delete(id)}
 }
+async function listVerifiedContractors(id){
+ requireSession();if(!canAdmin(id))throw Error("Only the project owner or admin can select a referral contractor.");
+ const account=user.id;
+ const {data,error}=await client.rpc("list_verified_contractors_for_project",{p_project_id:id});
+ if(!active||user?.id!==account||!canAdmin(id))throw Error("Project access changed.");
+ if(error)throw Error(error.message);
+ if(!Array.isArray(data))throw Error("Invalid contractor directory response.");
+ return data;
+}
 async function publishedReports(id){
  requireSession();
  const {data,error}=await client.from("site_reports").select("id,title,report_number,report_date,task_count,pdf_path,created_at").eq("project_id",id).eq("source","map_tasks").eq("report_status","final").not("pdf_path","is",null).order("created_at",{ascending:false}).limit(200);
@@ -491,5 +500,5 @@ async function callUserAdmin(payload){
  if(data?.error)throw Error(data.error);
  return data;
 }
-window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canViewClassicReports,updateReportsNavigation,identity,canEditBrandImage,listBrandImages,getBrandImage,putBrandImage,deleteBrandImage,publishedReports,downloadReport,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
+window.UCMapCloud={initialize,recoveryReady,connect,isActive:()=>active,allProjects,open,put,remove,ensureProject,refreshScreen,setup,role,canAdmin,canViewClassicReports,updateReportsNavigation,identity,canEditBrandImage,listBrandImages,getBrandImage,putBrandImage,deleteBrandImage,publishedReports,downloadReport,listVerifiedContractors,canCreate:()=>active&&workspaceOwner,getVersion:id=>versions.get(id),changeOwnPassword,signOut,callUserAdmin,setStatus:updateLabel,isConflict:id=>conflicts.has(id),preserveRecovery};
 })();

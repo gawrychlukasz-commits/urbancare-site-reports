@@ -765,11 +765,11 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
     <div id="fmWorkflowPanel" class="fm-workflow hidden" aria-label="Maintenance request progress">
  <div class="fm-title"><h3>Maintenance progress</h3><span id="fmStageCount"></span></div>
  <ol id="fmStages" class="fm-stages" aria-label="Maintenance stages"></ol>
- <dl class="fm-coordination"><div><dt>Assigned trade / contractor</dt><dd id="fmTradeDisplay">Not assigned yet</dd></div><div><dt>Scheduled visit</dt><dd id="fmScheduleDisplay">Not scheduled yet</dd></div></dl>
+ <dl class="fm-coordination"><div><dt>Assigned trade / contractor</dt><dd id="fmTradeDisplay">Not assigned yet</dd></div><div><dt>Scheduled visit</dt><dd id="fmScheduleDisplay">Not scheduled yet</dd></div></dl><div id="fmContractorDetails" class="hidden" style="padding:10px 12px;background:white;border:1px solid #e3e5dc;border-radius:7px;font-size:13px;overflow-wrap:anywhere"><strong id="fmContractorTrade"></strong><div id="fmContractorContact" style="margin-top:4px"></div><p style="margin:6px 0 0;font-size:11px;color:#666">Referral contact. The client engages the contractor directly and confirms the quote, scope and payment arrangements.</p></div>
  <form id="fmUpdateForm" class="fm-update hidden">
   <div class="fm-update-heading">Update request</div>
   <label for="fmStageSelect">Update to</label><select id="fmStageSelect"></select>
-  <div id="fmTradeField" class="hidden"><label for="fmTradeInput">Assigned trade / contractor</label><input id="fmTradeInput" maxlength="160" placeholder="e.g. URBANCARE — glass maintenance"></div>
+  <div id="fmTradeField" class="hidden"><label for="fmTradeInput">Verified contractor</label><select id="fmTradeInput"><option value="">Select verified contractor…</option></select><p class="fm-feedback" id="fmTradeNotice" aria-live="polite"></p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn outline" id="fmTradeRefresh">Refresh contractors</button><a class="back" id="fmManageContractors" href="https://bpl.urbancare.au/#contractors" target="_blank" rel="noopener noreferrer">Manage in BPL ↗</a></div><p class="muted" style="font-size:12px;margin:6px 0 0">Select a verified trade contact suitable for this work. This records a referral, not a subcontract or authorisation to commence.</p></div>
   <div id="fmScheduleFields" class="fm-schedule-fields hidden"><div><label for="fmScheduleDate">Scheduled date</label><input id="fmScheduleDate" type="date"></div><div><label for="fmScheduleTime">Time (optional)</label><input id="fmScheduleTime" type="time"></div></div>
   <button type="submit" class="btn" id="fmSaveUpdate">Save update</button><p id="fmUpdateFeedback" class="fm-feedback" role="status" aria-live="polite"></p>
  </form>
@@ -1187,18 +1187,57 @@ function fmDateLabel(task){
  const time=/^\d{2}:\d{2}$/.test(String(task?.scheduledTime||''))?' · '+task.scheduledTime:'';
  return parsed.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})+time;
 }
-let fmEditorKey='',fmSaving=false;
+
+let fmEditorKey='',fmSaving=false,fmContractorLoading=false,fmDirectory=[],fmDirectoryError='',fmDirectorySequence=0;
+function fmHasExistingAssignment(task){return fmStageIndex(task)>=2&&!!String(task?.assignedTrade||'').trim()}
+function fmPopulateTradeSelect(task,preferred){
+ const select=$('fmTradeInput'),existing=fmHasExistingAssignment(task);
+ select.replaceChildren(new Option('Select verified contractor…',''));
+ if(existing)select.add(new Option('Keep assigned: '+task.assignedTrade,'__existing__'));
+ for(const c of fmDirectory)select.add(new Option(c.name+' — '+c.trade,c.id));
+ const prior=preferred|| (existing?'__existing__':'');
+ if([...select.options].some(o=>o.value===prior))select.value=prior;
+ else select.value='';
+ fmShowTradeNotice();
+}
+function fmShowTradeNotice(){
+ const select=$('fmTradeInput'),notice=$('fmTradeNotice'),c=fmDirectory.find(x=>x.id===select.value);
+ notice.classList.toggle('error',!!fmDirectoryError&&!c&&select.value!=='__existing__');
+ if(fmContractorLoading)notice.textContent='Loading verified contractors…';
+ else if(c)notice.textContent=[c.scope,c.contact,c.phone,c.email].filter(Boolean).join(' · ');
+ else if(select.value==='__existing__')notice.textContent=selectedTask()?.assignedContractor?'Previously assigned referral. Keep it for scheduling/completion, or choose another currently verified contractor.':'Legacy assignment — no contractor profile recorded. You can retain this historical assignment or replace it with a verified contractor.';
+ else if(fmDirectoryError)notice.textContent='Unable to load directory. Refresh before assigning. '+fmDirectoryError;
+ else if(!fmDirectory.length)notice.textContent='No currently verified contractors available. Add and verify a contractor in BPL, then refresh.';
+ else notice.textContent=fmDirectory.length+' verified contractor'+(fmDirectory.length===1?'':'s')+' available.';
+}
+async function fmLoadContractors(preferred=''){
+ const task=selectedTask();if(!isFMRequest(task)||!fmCanManage())return;
+ const key=fmEditorKey,projectId=project.id,taskId=task.id,actor=window.UCMapCloud?.identity()?.id,stamp=++fmDirectorySequence;
+ fmContractorLoading=true;fmDirectory=[];fmDirectoryError='';fmPopulateTradeSelect(task,preferred);syncFMUpdateFields();
+ try{
+  const rows=await window.UCMapCloud.listVerifiedContractors(projectId);
+  if(stamp!==fmDirectorySequence||fmEditorKey!==key||project?.id!==projectId||selectedTask()?.id!==taskId||window.UCMapCloud?.identity()?.id!==actor||!fmCanManage())return;
+  fmDirectory=Array.isArray(rows)?rows:[];
+ }catch(err){
+  if(stamp!==fmDirectorySequence||fmEditorKey!==key||project?.id!==projectId||selectedTask()?.id!==taskId||!fmCanManage())return;
+  fmDirectoryError=err.message||'Connection unavailable.';
+ }finally{
+  if(stamp===fmDirectorySequence&&fmEditorKey===key&&project?.id===projectId&&selectedTask()?.id===taskId&&window.UCMapCloud?.identity()?.id===actor&&fmCanManage()){fmContractorLoading=false;fmPopulateTradeSelect(task,preferred);syncFMUpdateFields()}
+ }
+}
 function syncFMUpdateFields(){
  const task=selectedTask();if(!isFMRequest(task)||!fmCanManage())return;
  const target=FM_STAGES.findIndex(s=>s.value===$('fmStageSelect').value),current=fmStageIndex(task);
  $('fmTradeField').classList.toggle('hidden',target<2);$('fmScheduleFields').classList.toggle('hidden',target<3);
  $('fmTradeInput').required=target>=2;$('fmScheduleDate').required=target>=3;
  $('fmSaveUpdate').textContent=target===current?'Save coordination details':target<current?'Update status':FM_STAGES[target]?.action||'Save update';
- for(const id of ['fmSaveUpdate','fmStageSelect','fmTradeInput','fmScheduleDate','fmScheduleTime'])$(id).disabled=fmSaving;
+ for(const id of ['fmSaveUpdate','fmStageSelect','fmTradeInput','fmScheduleDate','fmScheduleTime','fmTradeRefresh'])$(id).disabled=fmSaving;
+ $('fmTradeInput').disabled=fmSaving||fmContractorLoading;$('fmTradeRefresh').disabled=fmSaving||fmContractorLoading;
+ $('fmSaveUpdate').disabled=fmSaving||(target>=2&&fmContractorLoading);
 }
 function renderFMWorkflow(task){
  const panel=$('fmWorkflowPanel'),request=isFMRequest(task);
- panel.classList.toggle('hidden',!request);if(!request){fmEditorKey='';return}
+ panel.classList.toggle('hidden',!request);if(!request){fmEditorKey='';fmDirectory=[];fmDirectorySequence++;return}
  const stage=fmStageIndex(task),steps=$('fmStages');steps.replaceChildren();
  FM_STAGES.forEach((item,i)=>{const li=document.createElement('li');li.textContent=item.label;
   if(i<stage)li.classList.add('past');if(i===stage){li.classList.add('current');li.setAttribute('aria-current','step');if(i===4)li.classList.add('complete')}
@@ -1207,15 +1246,22 @@ function renderFMWorkflow(task){
  $('fmStageCount').textContent=(stage+1)+' of '+FM_STAGES.length;
  $('fmTradeDisplay').textContent=stage>=2?(String(task.assignedTrade||'').trim()||'Not assigned yet'):'Not assigned yet';
  $('fmScheduleDisplay').textContent=stage>=3?(fmDateLabel(task)||'Not scheduled yet'):'Not scheduled yet';
+ const snapshot=stage>=2?task.assignedContractor:null;
+ $('fmContractorDetails').classList.toggle('hidden',!snapshot);
+ $('fmContractorTrade').textContent=snapshot?[snapshot.trade,snapshot.scope].filter(Boolean).join(' · '):'';
+ $('fmContractorContact').textContent=snapshot?[snapshot.contact,snapshot.phone,snapshot.email].filter(Boolean).join(' · '):'';
  const form=$('fmUpdateForm'),canManage=fmCanManage();form.classList.toggle('hidden',!canManage);
- if(!canManage){fmEditorKey='';return}
+ if(!canManage){fmEditorKey='';fmDirectory=[];fmDirectorySequence++;return}
+ $('fmManageContractors').classList.toggle('hidden',window.UCMapCloud?.role(project.id)!=='owner');
  const key=project.id+'|'+task.id+'|'+task.status;
  if(fmEditorKey!==key){
   fmEditorKey=key;
   const select=$('fmStageSelect');select.replaceChildren(...FM_STAGES.map((item,i)=>{const option=new Option(item.label,item.value);option.disabled=i>stage+1;return option}));
   select.value=FM_STAGES[Math.min(stage+1,FM_STAGES.length-1)].value;
-  $('fmTradeInput').value=task.assignedTrade||'';$('fmScheduleDate').value=task.scheduledDate||'';$('fmScheduleTime').value=task.scheduledTime||'';
+  $('fmScheduleDate').value=task.scheduledDate||'';$('fmScheduleTime').value=task.scheduledTime||'';
   $('fmUpdateFeedback').textContent='';$('fmUpdateFeedback').classList.remove('error');
+  fmDirectory=[];fmDirectoryError='';fmPopulateTradeSelect(task);
+  void fmLoadContractors();
  }
  syncFMUpdateFields();
 }
@@ -1225,20 +1271,25 @@ async function saveFMWorkflow(event){
  const stage=fmStageIndex(task),target=FM_STAGES.findIndex(s=>s.value===$('fmStageSelect').value);
  const feedback=$('fmUpdateFeedback'),fail=message=>{feedback.textContent=message;feedback.classList.add('error')};
  if(target<0||target>stage+1)return fail('Choose the next stage or a previous stage to correct the status.');
- const trade=$('fmTradeInput').value.trim(),date=$('fmScheduleDate').value,time=$('fmScheduleTime').value;
- if(target>=2&&!trade)return fail('Enter the assigned trade or contractor name.');
+ const choice=$('fmTradeInput').value,date=$('fmScheduleDate').value,time=$('fmScheduleTime').value;
+ const keep=choice==='__existing__'&&fmHasExistingAssignment(task),trade=fmDirectory.find(c=>c.id===choice);
+ if(target>=2&&!keep&&!trade)return fail('Select a currently verified contractor from BPL.');
  if(target>=3&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('Enter a scheduled visit date.');
  const projectId=project.id,taskId=task.id;
+ const previous={};for(const field of ['status','assignedTrade','assignedContractor','scheduledDate','scheduledTime']){if(Object.prototype.hasOwnProperty.call(task,field))previous[field]=task[field]}
  fmSaving=true;syncFMUpdateFields();feedback.textContent='Saving update…';feedback.classList.remove('error');
  task.status=FM_STAGES[target].value;
- if(target>=2)task.assignedTrade=trade.slice(0,160);
+ if(target>=2&&!keep){task.assignedTrade=trade.name;task.assignedContractor={...trade}}
  if(target>=3){task.scheduledDate=date;task.scheduledTime=time||''}
  syncOpenedPlan();
  try{
   await save();
   if(project?.id===projectId&&selectedTask()?.id===taskId){fmEditorKey='';renderDetail();renderModalExtras();$('fmUpdateFeedback').textContent='Saved to the project.'}
  }catch(error){
-  if(project?.id===projectId&&selectedTask()?.id===taskId){fmEditorKey='';renderDetail();renderModalExtras();$('fmStageSelect').value=task.status;syncFMUpdateFields();fail('Not saved online. Retry saving the update or resolve the connection error.')}
+  if(project?.id===projectId&&selectedTask()?.id===taskId){
+   for(const field of ['status','assignedTrade','assignedContractor','scheduledDate','scheduledTime']){if(Object.prototype.hasOwnProperty.call(previous,field))task[field]=previous[field];else delete task[field]}
+   syncOpenedPlan();fmEditorKey='';renderDetail();renderModalExtras();fail('Not saved. '+(error.message||'Refresh the verified contractor list and try again.'));
+  }
  }finally{
   fmSaving=false;
   if(project&&selectedTask())syncFMUpdateFields();
@@ -1246,6 +1297,8 @@ async function saveFMWorkflow(event){
  }
 }
 $('fmStageSelect').onchange=syncFMUpdateFields;
+$('fmTradeInput').onchange=fmShowTradeNotice;
+$('fmTradeRefresh').onclick=()=>void fmLoadContractors($('fmTradeInput').value);
 $('fmUpdateForm').addEventListener('submit',saveFMWorkflow);
 
 function isClientRole(){return !!project&&window.UCMapCloud?.role(project.id)==='client'}
@@ -2169,7 +2222,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261226-passwordreset1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20270101-fm1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20270101-access-save1" defer></script><script src="./map-branding.js?v=20261224-compact-header2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261226-passwordreset1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20270101-fm1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20270101-contractor-referrals1" defer></script><script src="./map-branding.js?v=20261224-compact-header2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>
