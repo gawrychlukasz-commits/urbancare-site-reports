@@ -369,6 +369,32 @@ body.task-modal-open{overflow:hidden}
 .pin.request-new{background:#ffce67;color:#171717}.pin.request-new.selected{background:#181818;color:#ffce67}
 .request-state{display:inline-block;padding:4px 8px;border-radius:5px;font-size:11px;font-weight:700;background:#f3f3ef;color:#343434}
 .request-state.new_request{background:#fff0c4;color:#885a00}.request-state.review,.request-state.quote{background:#e6edfa;color:#25497d}.request-state.scheduled{background:#e9ebfc;color:#464e88}.request-state.done{background:#dff2df;color:#245d30}
+
+/* FM request progress */
+.request-state.trade_assigned{background:#e1f2eb;color:#24634d}
+.fm-workflow{margin:0 20px 12px;padding:16px;border:1px solid #d7d9cd;background:#fbfcf7;border-radius:10px;flex-shrink:0;min-width:0;order:0}
+.fm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.fm-title h3{margin:0;font-size:15px;font-weight:700}.fm-title span{font-size:11px;color:#70756f;white-space:nowrap}
+.fm-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));list-style:none;margin:0 0 14px;padding:0;gap:5px}
+.fm-stages li{position:relative;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:11px;line-height:1.3;color:#636760;border-top:3px solid #dbdfd6;padding-top:7px}
+.fm-stages li:before{content:'○';display:block;font-size:14px;line-height:1;color:#8c9288}
+.fm-stages li.past{color:#385749;border-color:#9cbc9d}.fm-stages li.past:before{content:'✓';color:#466c4f}
+.fm-stages li.current{font-weight:750;color:#181818;border-color:#b6da00}.fm-stages li.current:before{content:'●';color:#617500}
+.fm-stages li.current.complete{border-color:#439652;color:#245d30}.fm-stages li.current.complete:before{content:'✓';color:#245d30}
+.fm-coordination{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.fm-coordination>div{background:white;border:1px solid #e3e5dc;border-radius:7px;padding:10px;min-width:0}
+.fm-coordination dt{font-size:10px;text-transform:uppercase;letter-spacing:.035em;color:#6a7065;margin-bottom:4px;font-weight:700}
+.fm-coordination dd{margin:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.fm-update{border-top:1px solid #dde1d8;margin-top:14px;padding-top:12px;display:grid;gap:8px}
+.fm-update-heading{font-size:12px;font-weight:700;color:#4b564b}
+.fm-update label{font-size:12px;display:block;margin:0 0 4px}.fm-update input,.fm-update select{width:100%;min-width:0;background:white;font-size:14px}
+.fm-schedule-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.fm-schedule-fields>div{min-width:0}
+.fm-update #fmSaveUpdate{justify-self:start;min-height:40px}
+.fm-feedback{font-size:12px;color:#466545;margin:0}.fm-feedback:empty{display:none}.fm-feedback.error{color:#b42318}
+.uc-member-restricted .fm-update,.uc-client .fm-update{display:none!important}
+@media(max-width:760px){.fm-workflow{margin:0 14px 12px;padding:13px}.fm-stages{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:9px}.fm-update input,.fm-update select{min-height:44px;font-size:16px}.fm-update #fmSaveUpdate{width:100%;min-height:44px}}
+@media(max-width:370px){.fm-coordination{grid-template-columns:1fr}.fm-schedule-fields{grid-template-columns:1fr}}
+
 .client-request-hint{border-left:4px solid #d8ff00;background:#f7f8ec;padding:10px 12px;border-radius:5px;font-size:12px;margin:0 0 12px;color:#373737}
 #publishedReportPanel{margin-top:22px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px}
 #publishedReportList{display:grid;gap:8px;margin-top:12px}
@@ -646,7 +672,7 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 </section>
 <section id="projectTasksView" class="inside-section hidden">
 <div class="report-tasks-heading"><div><h2>All tasks</h2><p>Tasks across all plans. Select tasks for a professional client PDF, or export the whole project.</p></div><div class="actions"><button type="button" class="btn outline" id="openProjectReportBuilder">Generate report…</button><button type="button" class="btn" id="exportAllTasksPdf">↓ Full project PDF</button></div></div>
-<div class="row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px"><span id="newRequestCounter" class="request-state new_request">0 new requests</span><select id="allTaskStatusFilter" aria-label="Filter project tasks by status" style="max-width:220px"><option value="all">All statuses</option><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div><div class="report-task-toolbar"><label><input id="reportSelectAll" type="checkbox"> Select all</label><span id="selectedTasksCount">0 selected</span><button type="button" class="btn outline" id="exportSelectedTasksPdf" disabled>↓ Download selected PDF</button></div><div id="allTasksList"></div><section id="publishedReportPanel"><div class="library-heading"><div><h3>Published reports</h3><p class="muted">Reports prepared for this property by URBANCARE.</p></div><button type="button" class="btn outline" id="refreshPublishedReports">Refresh</button></div><div id="publishedReportList" aria-live="polite"></div></section></section>
+<div class="row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px"><span id="newRequestCounter" class="request-state new_request">0 new requests</span><select id="allTaskStatusFilter" aria-label="Filter project tasks by status" style="max-width:220px"><option value="all">All statuses</option><option value="new_request">Received</option><option value="acknowledged">Acknowledged</option><option value="trade_assigned">Trade assigned</option><option value="scheduled">Scheduled</option><option value="done">Completed</option><option value="open">Open</option><option value="review">Under review (other tasks)</option><option value="quote">Quote issued</option><option value="progress">In progress</option></select></div><div class="report-task-toolbar"><label><input id="reportSelectAll" type="checkbox"> Select all</label><span id="selectedTasksCount">0 selected</span><button type="button" class="btn outline" id="exportSelectedTasksPdf" disabled>↓ Download selected PDF</button></div><div id="allTasksList"></div><section id="publishedReportPanel"><div class="library-heading"><div><h3>Published reports</h3><p class="muted">Reports prepared for this property by URBANCARE.</p></div><button type="button" class="btn outline" id="refreshPublishedReports">Refresh</button></div><div id="publishedReportList" aria-live="polite"></div></section></section>
 <section id="projectPhotosView" class="inside-section hidden"><div class="library-heading"><div><h2>Photos</h2><p>All project photos, including photos from task activities.</p></div><label class="btn" for="projectPhotoUpload">+ Upload photos</label><input id="projectPhotoUpload" type="file" accept="image/*" multiple hidden></div><input id="photoSearch" type="search" placeholder="Search photos or tasks…" aria-label="Search photos" class="library-search"><div id="projectPhotoGallery" class="asset-gallery"></div></section>
 <section id="projectFilesView" class="inside-section hidden"><div class="library-heading"><div><h2>Files</h2><p>Uploaded documents and files attached to individual tasks.</p></div><label class="btn" for="projectFileUpload">+ Upload files</label><input id="projectFileUpload" type="file" multiple hidden></div><input id="fileSearch" type="search" placeholder="Search files…" aria-label="Search files" class="library-search"><div id="projectFileList" class="asset-list"></div></section>
 <section id="projectSpecsView" class="inside-section hidden"><div class="library-heading"><div><h2>Specifications</h2><p>Technical documents and reference files for this project.</p></div><label class="btn" for="projectSpecUpload">+ Upload specification</label><input id="projectSpecUpload" type="file" multiple hidden></div><div id="projectSpecList" class="asset-list"></div></section>
@@ -711,12 +737,12 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
 <p class="toolhint" id="toolHint">Upload an image, then choose Pin / task and click where the issue is located.</p>
 </section></div>
 <aside class="panel side"><div class="sidehead"><h2>Tasks</h2><span id="taskCount" class="count">0</span></div>
-<div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div class="row no-print" style="display:flex;gap:8px;margin:0 0 12px"><select id="taskFilter"><option value="all">All statuses</option><option value="new_request">Received</option><option value="acknowledged">Acknowledged</option><option value="trade_assigned">Trade assigned</option><option value="scheduled">Scheduled</option><option value="done">Completed</option><option value="open">Open</option><option value="review">Under review (other tasks)</option><option value="quote">Quote issued</option><option value="progress">In progress</option></select></div>
 <div id="tasks"></div>
 <div id="taskDetail"><div id="taskEditor">
 <h3 id="editTaskHeading">Task details</h3><div class="fields" style="grid-template-columns:1fr 1fr;gap:8px"><div><label>Number</label><input id="taskNumber" readonly></div><div><label>Priority</label><select id="priority"><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="low">Low</option></select></div></div>
 <div style="margin-top:8px"><label>Title / location</label><input id="taskTitle" maxlength="150" placeholder="e.g. Glass panel — north façade"></div>
-<div style="margin-top:8px"><label>Status</label><select id="taskStatus"><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
+<div id="taskStatusField" style="margin-top:8px"><label for="taskStatus">Status</label><select id="taskStatus"><option value="new_request">New request</option><option value="review">Under review</option><option value="quote">Quote issued</option><option value="scheduled">Scheduled</option><option value="open">Open</option><option value="progress">In progress</option><option value="done">Completed</option></select></div>
 <div style="margin-top:8px"><label>Inspection category</label><select id="taskCategory"></select></div>
 <div style="margin-top:8px"><label>Observations / scope</label><textarea id="taskNotes" placeholder="Description, recommended work, access requirements, exclusions"></textarea></div>
 <div style="margin-top:8px"><label>Task photograph (optional)</label><input type="file" id="taskPhotoInput" accept="image/*"><img id="taskPhotoPreview" class="thumb" alt="Task attachment" role="button" tabindex="0" aria-label="Open task photograph in full screen" title="Open full-screen photo" style="display:none"></div>
@@ -736,6 +762,18 @@ html:has(#projectWorkspace:not(.hidden)){scroll-padding-top:calc(var(--uc-sideba
   <div class="task-modal-columns">
    <div class="task-modal-main">
     <div class="task-modal-name"><span class="task-modal-pin">◆</span><div><small id="modalLocation"></small><h2 id="modalTitle">Task</h2><span id="modalRequestStatus" class="request-state hidden"></span><p id="modalRequester" class="muted hidden" style="margin:5px 0 0;font-size:12px"></p></div></div>
+    <div id="fmWorkflowPanel" class="fm-workflow hidden" aria-label="Maintenance request progress">
+ <div class="fm-title"><h3>Maintenance progress</h3><span id="fmStageCount"></span></div>
+ <ol id="fmStages" class="fm-stages" aria-label="Maintenance stages"></ol>
+ <dl class="fm-coordination"><div><dt>Assigned trade / contractor</dt><dd id="fmTradeDisplay">Not assigned yet</dd></div><div><dt>Scheduled visit</dt><dd id="fmScheduleDisplay">Not scheduled yet</dd></div></dl>
+ <form id="fmUpdateForm" class="fm-update hidden">
+  <div class="fm-update-heading">Update request</div>
+  <label for="fmStageSelect">Update to</label><select id="fmStageSelect"></select>
+  <div id="fmTradeField" class="hidden"><label for="fmTradeInput">Assigned trade / contractor</label><input id="fmTradeInput" maxlength="160" placeholder="e.g. URBANCARE — glass maintenance"></div>
+  <div id="fmScheduleFields" class="fm-schedule-fields hidden"><div><label for="fmScheduleDate">Scheduled date</label><input id="fmScheduleDate" type="date"></div><div><label for="fmScheduleTime">Time (optional)</label><input id="fmScheduleTime" type="time"></div></div>
+  <button type="submit" class="btn" id="fmSaveUpdate">Save update</button><p id="fmUpdateFeedback" class="fm-feedback" role="status" aria-live="polite"></p>
+ </form>
+</div>
     <section class="task-modal-section"><div class="task-section-title"><h3>Checklist</h3><button class="task-inline-button" id="addChecklistItem" type="button">+ New item</button></div><div id="modalChecklist"></div></section>
     <section class="task-modal-section"><div class="task-section-title"><h3>Activity & attachments</h3><div class="task-attach-wrap"><button type="button" class="task-inline-button" id="taskAttachMenuButton" aria-expanded="false" aria-controls="taskAttachMenu">+ Add attachment ▾</button>
 <div id="taskAttachMenu" class="task-attach-menu hidden">
@@ -1113,7 +1151,103 @@ $('removePlan').onclick=async()=>{
  openedPlanId=null;project.image='';project.tasks=[];project.marks=[];selected=null;
  await save();showProjectSection('plans');
 };
-const taskStatusName=status=>({new_request:'New request',review:'Under review',quote:'Quote issued',scheduled:'Scheduled',open:'Open',progress:'In progress',done:'Completed'})[status]||String(status||'Open');
+// Keep existing status keys for Received and Acknowledged so the protected
+// client request/notification endpoint remains backward compatible.
+const FM_STAGES=[
+ {value:'new_request',label:'Received',action:'Mark received'},
+ {value:'review',label:'Acknowledged',action:'Acknowledge request'},
+ {value:'trade_assigned',label:'Trade assigned',action:'Assign trade'},
+ {value:'scheduled',label:'Scheduled',action:'Schedule work'},
+ {value:'done',label:'Completed',action:'Mark completed'}
+];
+function isFMRequest(task){return !!task?.requesterId}
+function fmStageValue(task){
+ const value=task?.status||'new_request';
+ if(FM_STAGES.some(s=>s.value===value))return value;
+ if(value==='quote')return 'review';
+ if(value==='progress'||value==='inprogress')return 'scheduled';
+ if(['complete','completed','closed'].includes(value))return 'done';
+ return 'new_request';
+}
+function fmStageIndex(task){return FM_STAGES.findIndex(s=>s.value===fmStageValue(task))}
+function taskStatusName(status,task){
+ if(isFMRequest(task))return FM_STAGES[fmStageIndex(task)].label;
+ return ({new_request:'Received',review:'Under review',quote:'Quote issued',trade_assigned:'Trade assigned',scheduled:'Scheduled',open:'Open',progress:'In progress',done:'Completed'})[status]||String(status||'Open');
+}
+function taskStatusClass(task){return isFMRequest(task)?fmStageValue(task):String(task?.status||'open')}
+function taskMatchesStatus(task,filter){
+ if(filter==='all')return true;
+ if(isFMRequest(task)){const value=fmStageValue(task);return filter==='acknowledged'?value==='review':filter!=='review'&&filter===value}
+ return filter!=='acknowledged'&&task.status===filter;
+}
+function fmCanManage(){return !!project&&['owner','admin'].includes(window.UCMapCloud?.role(project.id))}
+function fmDateLabel(task){
+ const date=String(task?.scheduledDate||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
+ const parsed=new Date(date+'T00:00:00Z');if(!Number.isFinite(parsed.getTime()))return '';
+ const time=/^\d{2}:\d{2}$/.test(String(task?.scheduledTime||''))?' · '+task.scheduledTime:'';
+ return parsed.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})+time;
+}
+let fmEditorKey='',fmSaving=false;
+function syncFMUpdateFields(){
+ const task=selectedTask();if(!isFMRequest(task)||!fmCanManage())return;
+ const target=FM_STAGES.findIndex(s=>s.value===$('fmStageSelect').value),current=fmStageIndex(task);
+ $('fmTradeField').classList.toggle('hidden',target<2);$('fmScheduleFields').classList.toggle('hidden',target<3);
+ $('fmTradeInput').required=target>=2;$('fmScheduleDate').required=target>=3;
+ $('fmSaveUpdate').textContent=target===current?'Save coordination details':target<current?'Update status':FM_STAGES[target]?.action||'Save update';
+ for(const id of ['fmSaveUpdate','fmStageSelect','fmTradeInput','fmScheduleDate','fmScheduleTime'])$(id).disabled=fmSaving;
+}
+function renderFMWorkflow(task){
+ const panel=$('fmWorkflowPanel'),request=isFMRequest(task);
+ panel.classList.toggle('hidden',!request);if(!request){fmEditorKey='';return}
+ const stage=fmStageIndex(task),steps=$('fmStages');steps.replaceChildren();
+ FM_STAGES.forEach((item,i)=>{const li=document.createElement('li');li.textContent=item.label;
+  if(i<stage)li.classList.add('past');if(i===stage){li.classList.add('current');li.setAttribute('aria-current','step');if(i===4)li.classList.add('complete')}
+  steps.append(li);
+ });
+ $('fmStageCount').textContent=(stage+1)+' of '+FM_STAGES.length;
+ $('fmTradeDisplay').textContent=stage>=2?(String(task.assignedTrade||'').trim()||'Not assigned yet'):'Not assigned yet';
+ $('fmScheduleDisplay').textContent=stage>=3?(fmDateLabel(task)||'Not scheduled yet'):'Not scheduled yet';
+ const form=$('fmUpdateForm'),canManage=fmCanManage();form.classList.toggle('hidden',!canManage);
+ if(!canManage){fmEditorKey='';return}
+ const key=project.id+'|'+task.id+'|'+task.status;
+ if(fmEditorKey!==key){
+  fmEditorKey=key;
+  const select=$('fmStageSelect');select.replaceChildren(...FM_STAGES.map((item,i)=>{const option=new Option(item.label,item.value);option.disabled=i>stage+1;return option}));
+  select.value=FM_STAGES[Math.min(stage+1,FM_STAGES.length-1)].value;
+  $('fmTradeInput').value=task.assignedTrade||'';$('fmScheduleDate').value=task.scheduledDate||'';$('fmScheduleTime').value=task.scheduledTime||'';
+  $('fmUpdateFeedback').textContent='';$('fmUpdateFeedback').classList.remove('error');
+ }
+ syncFMUpdateFields();
+}
+async function saveFMWorkflow(event){
+ event.preventDefault();const task=selectedTask();
+ if(fmSaving||!isFMRequest(task)||!fmCanManage())return;
+ const stage=fmStageIndex(task),target=FM_STAGES.findIndex(s=>s.value===$('fmStageSelect').value);
+ const feedback=$('fmUpdateFeedback'),fail=message=>{feedback.textContent=message;feedback.classList.add('error')};
+ if(target<0||target>stage+1)return fail('Choose the next stage or a previous stage to correct the status.');
+ const trade=$('fmTradeInput').value.trim(),date=$('fmScheduleDate').value,time=$('fmScheduleTime').value;
+ if(target>=2&&!trade)return fail('Enter the assigned trade or contractor name.');
+ if(target>=3&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('Enter a scheduled visit date.');
+ const projectId=project.id,taskId=task.id;
+ fmSaving=true;syncFMUpdateFields();feedback.textContent='Saving update…';feedback.classList.remove('error');
+ task.status=FM_STAGES[target].value;
+ if(target>=2)task.assignedTrade=trade.slice(0,160);
+ if(target>=3){task.scheduledDate=date;task.scheduledTime=time||''}
+ syncOpenedPlan();
+ try{
+  await save();
+  if(project?.id===projectId&&selectedTask()?.id===taskId){fmEditorKey='';renderDetail();renderModalExtras();$('fmUpdateFeedback').textContent='Saved to the project.'}
+ }catch(error){
+  if(project?.id===projectId&&selectedTask()?.id===taskId){fmEditorKey='';renderDetail();renderModalExtras();$('fmStageSelect').value=task.status;syncFMUpdateFields();fail('Not saved online. Retry saving the update or resolve the connection error.')}
+ }finally{
+  fmSaving=false;
+  if(project&&selectedTask())syncFMUpdateFields();
+  if(project?.id===projectId&&selectedTask()?.id===taskId){renderPins();renderTasks()}
+ }
+}
+$('fmStageSelect').onchange=syncFMUpdateFields;
+$('fmUpdateForm').addEventListener('submit',saveFMWorkflow);
+
 function isClientRole(){return !!project&&window.UCMapCloud?.role(project.id)==='client'}
 function currentIdentity(){return window.UCMapCloud?.identity()||{}}
 function canMoveTask(task){if(!task||!project)return false;const access=window.UCMapCloud?.role(project.id);return ['owner','admin'].includes(access)||(access==='client'&&task.status==='new_request'&&task.requesterId===currentIdentity().id)}
@@ -1139,17 +1273,17 @@ $('refreshPublishedReports').onclick=()=>void renderPublishedReports();
 function renderAllTasks(){
  const root=$('allTasksList');root.replaceChildren();
  const allTasks=(project.plans||[]).flatMap(plan=>(plan.tasks||[]).map(t=>({plan,t})));const newCount=allTasks.filter(({t})=>t.status==='new_request').length;$('newRequestCounter').textContent=newCount+' new request'+(newCount===1?'':'s');
- const filter=$('allTaskStatusFilter').value,tasks=allTasks.filter(({t})=>filter==='all'||t.status===filter).sort((a,b)=>Number(b.t.status==='new_request')-Number(a.t.status==='new_request'));
+ const filter=$('allTaskStatusFilter').value,tasks=allTasks.filter(({t})=>taskMatchesStatus(t,filter)).sort((a,b)=>Number(b.t.status==='new_request')-Number(a.t.status==='new_request'));
  if(!tasks.length){root.textContent=allTasks.length?'No tasks match this status.':'No tasks yet. Open a drawing and add pins to create tasks.';if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();return}
  for(const {plan,t} of tasks){
   const row=document.createElement('div');row.className='report-task-row';
   const check=document.createElement('input');check.type='checkbox';check.className='report-task-select';check.value=plan.id+'|'+t.id;check.setAttribute('aria-label','Include task '+t.number+' in report');
   const open=document.createElement('button');open.type='button';open.className='report-task-open';
   const name=document.createElement('strong');name.textContent='#'+t.number+'  '+(t.title||'New observation');
-  const meta=document.createElement('small');meta.textContent=plan.name+' · '+(t.category||'General observation');
+  const meta=document.createElement('small');meta.textContent=plan.name+' · '+(t.category||'General observation')+(isFMRequest(t)&&fmStageIndex(t)>=2&&t.assignedTrade?' · '+t.assignedTrade:'')+(isFMRequest(t)&&fmStageIndex(t)>=3&&fmDateLabel(t)?' · '+fmDateLabel(t):'');
   open.append(name,meta);
   open.onclick=async()=>{try{await openPlan(plan.id);selected=t.id;render();openTaskModal()}catch(error){alert('Could not open task: '+error.message)}};
-  const status=document.createElement('span');status.className='report-task-status request-state '+String(t.status||'open');status.textContent=taskStatusName(t.status);
+  const status=document.createElement('span');status.className='report-task-status request-state '+taskStatusClass(t);status.textContent=taskStatusName(t.status,t);
   row.append(check,open,status);root.append(row);
  }
  if(window.URBANCARE_REPORTS)window.URBANCARE_REPORTS.refreshSelectionCount();
@@ -1427,9 +1561,9 @@ function renderPins(){
  }
 }
 
-function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>filter==='all'||t.status===filter);if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=taskStatusName(t.status)+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
+function renderTasks(){const box=$('tasks');box.replaceChildren();const filter=$('taskFilter').value;const tasks=project.tasks.filter(t=>taskMatchesStatus(t,filter));if(!tasks.length){const p=document.createElement('p');p.className='muted';p.textContent='No tasks to display.';box.append(p)}for(const t of tasks){const div=document.createElement('div');div.className='taskitem'+(selected===t.id?' selected':'');div.innerHTML='<div class="tasktitle"><span class="tasknumber"></span><span class="taskname"></span></div><div class="taskmeta"></div>';div.querySelector('.tasknumber').textContent=t.number;div.querySelector('.taskname').textContent=t.title||'New observation';div.querySelector('.taskmeta').textContent=taskStatusName(t.status,t)+(isFMRequest(t)&&fmStageIndex(t)>=2&&t.assignedTrade?' · '+t.assignedTrade:'')+' · '+(t.priority||'normal')+(t.photo?' · 📷':'');div.onclick=()=>{selected=t.id;renderPins();renderTasks();openTaskModal()};box.append(div)}}
 function renderDetail(){const t=project.tasks.find(t=>t.id===selected);$('taskDetail').classList.toggle('open',!!t);$('noTask').style.display=t?'none':'block';if(!t)return;
- $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
+ $('editTaskHeading').textContent='Task '+t.number;$('taskNumber').value=t.number;$('taskTitle').value=t.title;$('priority').value=t.priority;$('taskStatusField').classList.toggle('hidden',isFMRequest(t));$('taskStatus').value=t.status;categories();$('taskCategory').value=t.category||'';$('taskNotes').value=t.notes||'';
  const pic=$('taskPhotoPreview');pic.style.display=t.photo?'block':'none';if(t.photo)pic.src=t.photo;else pic.removeAttribute('src');
 }
 function selectedTask(){return project?.tasks.find(t=>t.id===selected)}
@@ -1527,7 +1661,7 @@ let taskModalOpen=false;
 })();
 function closeTaskModal(){
  if($('taskPhotoViewer').open)$('taskPhotoViewer').close();
- taskModalOpen=false;
+ taskModalOpen=false;fmEditorKey='';
  $('taskModal').classList.add('hidden');document.body.classList.remove('task-modal-open');
  scheduleSave();
 }
@@ -1553,7 +1687,7 @@ function renderModalExtras(){
  const t=selectedTask();if(!t)return;
  $('modalTaskHeading').textContent='Task #'+t.number;
  $('modalTitle').textContent=t.title||'New observation';
- const requestStatus=$('modalRequestStatus');requestStatus.textContent=taskStatusName(t.status);requestStatus.className='request-state '+String(t.status||'open');
+ const requestStatus=$('modalRequestStatus');requestStatus.textContent=taskStatusName(t.status,t);requestStatus.className='request-state '+taskStatusClass(t);renderFMWorkflow(t);
  const requester=$('modalRequester');requester.classList.toggle('hidden',!t.requesterEmail);requester.textContent=t.requesterEmail?'Requested by '+t.requesterEmail:'';
  $('modalLocation').textContent='#'+t.number+' | '+(project.plans?.find(p=>p.id===openedPlanId)?.name||'Project plan');
  const plan=project.plans?.find(p=>p.id===openedPlanId);
@@ -1679,7 +1813,7 @@ async function addLocalAttachments(inputId,type){
 $('activityVideoInput').onchange=()=>addLocalAttachments('activityVideoInput','video');
 $('activityFileInput').onchange=()=>addLocalAttachments('activityFileInput','file');
 
-function editTask(key,value){if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can edit existing task details. You can add comments and photos.');return}const task=selectedTask();if(!task)return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
+function editTask(key,value){if(window.UCMapPeople?.isRestricted()){alert('Only a project Admin can edit existing task details. You can add comments and photos.');return}const task=selectedTask();if(!task)return;if(key==='status'&&isFMRequest(task))return;task[key]=value;scheduleSave();if(['title','status','priority'].includes(key)){renderPins();renderTasks();if(taskModalOpen)renderModalExtras()}}
 for(const [field,key] of [['taskTitle','title'],['taskStatus','status'],['priority','priority'],['taskCategory','category'],['taskNotes','notes']])$(field).addEventListener(field==='taskTitle'||field==='taskNotes'?'input':'change',()=>editTask(key,$(field).value));
 $('taskPhotoInput').onchange=async e=>{const file=e.target.files[0],task=selectedTask();if(!file||!task)return;try{task.photo=await resizeImage(file,2400,.9);renderDetail();renderModalExtras();scheduleSave()}catch(err){alert(err.message)}e.target.value=''};
 $('removeTaskPhoto').onclick=()=>{const t=selectedTask();if(!t)return;t.photo='';renderDetail();renderModalExtras();scheduleSave()};
@@ -2035,7 +2169,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   await window.UCMapCloud.initialize();
  }catch(e){$('mapLoginTitle').textContent='Unable to open projects';$('mapLoginHint').textContent=e.message;$('mapCloudStatus').textContent='Website unavailable';$('mapRetry').classList.remove('hidden');$('mapRetry').onclick=()=>location.reload()}
 },{once:true});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261226-passwordreset1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20261224-client1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20270101-access-save1" defer></script><script src="./map-branding.js?v=20261224-compact-header2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script><script src="./report-cloud.js?v=20261226-passwordreset1" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js" defer></script><script src="./task-report-export.js?v=20270101-fm1" defer></script><script src="./map-mobile.js?v=20261224-client-help1" defer></script><script src="./map-cloud-sync.js?v=20270101-access-save1" defer></script><script src="./map-branding.js?v=20261224-compact-header2" defer></script><div id="peopleAddDialog" class="people-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="peopleAddHeading">
  <form id="peopleAddForm" class="people-dialog">
   <div class="people-dialog-top"><h2 id="peopleAddHeading">Add project user</h2><button id="peopleCancelAdd" type="button" class="btn outline">Cancel</button></div>
   <p class="muted">Enter their details and choose access for this project only. Clients receive a passwordless access link; Admins and Users can use password sign-in.</p>

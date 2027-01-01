@@ -6,7 +6,7 @@
 const byId=id=>document.getElementById(id);
 const clean=s=>String(s??"").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim();
 const dateTime=ms=>{try{return ms?new Date(ms).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short",timeZone:"Australia/Sydney"}):"Not recorded"}catch(e){return "Not recorded"}};
-const statusName=s=>({new_request:"New request",review:"Under review",quote:"Quote issued",scheduled:"Scheduled",open:"Open",inprogress:"In progress",progress:"In progress",done:"Completed",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
+const statusName=(s,task)=>typeof taskStatusName==='function'&&task?.requesterId?taskStatusName(s,task):({new_request:"Received",trade_assigned:"Trade assigned",review:"Under review",quote:"Quote issued",scheduled:"Scheduled",open:"Open",inprogress:"In progress",progress:"In progress",done:"Completed",complete:"Completed",completed:"Completed",closed:"Completed",verified:"Verified",priority1:"Priority 1",priority2:"Priority 2",priority3:"Priority 3"})[String(s||"").toLowerCase()]||clean(s||"Open");
 const pdfName=s=>clean(s||"Project").replace(/[^a-z0-9_-]+/gi,"_").slice(0,65);
 const getJsPdf=()=>window.jspdf&&window.jspdf.jsPDF;
 function projectSnapshot(){
@@ -58,7 +58,7 @@ function showBuilder(){
   const label=document.createElement("label");label.className="report-picker-row";
   const cb=document.createElement("input");cb.type="checkbox";cb.value=row.key;cb.className="report-builder-select";cb.checked=true;
   const text=document.createElement("span");text.textContent="#"+row.task.number+" · "+(row.task.title||"New observation")+" · "+row.plan.name;
-  const badge=document.createElement("small");badge.textContent=statusName(row.task.status);
+  const badge=document.createElement("small");badge.textContent=statusName(row.task.status,row.task);
   label.append(cb,text,badge);body.append(label);
  }
  if(!shot.rows.length)body.textContent="No tasks in this project.";
@@ -255,7 +255,7 @@ async function makeReport(rows,options){
   // All metrics refer only to the task selection, including single-task exports.
   const counts={Completed:0,"In progress":0,Open:0,Other:0};
   for(const {task} of selectedRows){
-   const state=statusName(task.status);
+   const state=statusName(task.status,task);
    if(Object.prototype.hasOwnProperty.call(counts,state))counts[state]++;else counts.Other++;
   }
   const metrics=[["TASKS INCLUDED",selectedRows.length],["COMPLETED",counts.Completed],["IN PROGRESS",counts["In progress"]],["OPEN",counts.Open]];
@@ -292,7 +292,7 @@ async function makeReport(rows,options){
    const taskLines=lines(task.title||"New observation",C-65,9.5);
    doc.setFont("helvetica","normal");
    const planLines=clean(plan.name)?lines(plan.name,C-65,8):[];
-   const state=statusName(task.status),stateLines=lines(state,statusW,8.5);
+   const state=statusName(task.status,task),stateLines=lines(state,statusW,8.5);
    const rowH=Math.max(13,5+taskLines.length*4.6+planLines.length*4+2,5+stateLines.length*4.4);
    if(!registerStarted){registerHeader(false,rowH);registerStarted=true}
    else if(y+rowH>277){newPage();registerHeader(true,rowH)}
@@ -328,8 +328,9 @@ async function makeReport(rows,options){
    doc.text(tlines,L+35,y+6);y+=Math.max(19,tlines.length*6+7);
    line();
    labelValue("Plan",plan.name);
-   const info=["Status: "+statusName(task.status),"Priority: "+clean(task.priority||"Normal"),"Inspection category: "+clean(task.category||"General observation")];
+   const info=["Status: "+statusName(task.status,task),"Priority: "+clean(task.priority||"Normal"),"Inspection category: "+clean(task.category||"General observation")];
    textBlock(info.join("   |   "),8.3,0,muted);
+   if(task.requesterId){if((typeof fmStageIndex!=="function"||fmStageIndex(task)>=2)&&clean(task.assignedTrade))labelValue("Assigned trade / contractor",task.assignedTrade);if((typeof fmStageIndex!=="function"||fmStageIndex(task)>=3)&&clean(task.scheduledDate))labelValue("Scheduled visit",typeof fmDateLabel==="function"?fmDateLabel(task):[task.scheduledDate,task.scheduledTime].filter(Boolean).join(" "));}
    if(clean(task.notes)){section("Observation / scope");textBlock(task.notes,9)}
    const marked=await locationImage(plan,task);
    if(marked){section("Location on plan");picture(marked,104,76)}
