@@ -34,8 +34,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #222}
 #drawing{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 #markerLayer{position:absolute;inset:0;pointer-events:none}
 .pin{position:absolute;transform:translate(-50%,-100%);width:33px;height:33px;border:2px solid white;border-radius:50% 50% 50% 6px;rotate:-45deg;background:#d8ff00;box-shadow:0 2px 6px #0006;color:#111;font-weight:800;pointer-events:auto;display:grid;place-items:center;padding:0}
-.pin span{display:block;rotate:45deg;font-size:12px}.pin.selected{background:#111;color:#d8ff00;z-index:2}.pin.done{background:#39ff14;color:#111}
-.pin.urgent{background:#ff9b91}.pin.done,.pin.done.urgent{background:#39ff14;color:#111}.pin.done.selected{background:#39ff14;color:#111;border-color:#111;box-shadow:0 0 0 2px #fff,0 2px 7px #0006}.pin .sr{position:absolute;width:1px;height:1px;overflow:hidden}
+.pin span{display:block;rotate:45deg;font-size:12px}.pin.selected{background:#111;color:#d8ff00;z-index:2}.pin.done{background:#d8ff00;color:#111}
+.pin.urgent{background:#ff9b91}.pin.done,.pin.done.urgent{background:#d8ff00;color:#111}.pin.done.selected{background:#d8ff00;color:#111;border-color:#111;box-shadow:0 0 0 2px #fff,0 2px 7px #0006}.pin.done::after{content:'✓';position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#111;color:#d8ff00;border:1px solid #fff;font-size:10px;line-height:1;rotate:45deg;pointer-events:none}.pin .sr{position:absolute;width:1px;height:1px;overflow:hidden}
 .stage.prompt-cursor{cursor:crosshair}.stage.draw-cursor{cursor:crosshair}.stage.erase-cursor{cursor:crosshair}.stage.erase-cursor #markerLayer .pin{pointer-events:none}
 .empty{padding:60px 22px;text-align:center;color:#555}.empty strong{display:block;font-size:21px;font-weight:450;margin-bottom:12px}
 #imageUpload{display:none}.side{max-height:calc(100vh - 145px);overflow:auto;position:sticky;top:18px}
@@ -368,7 +368,7 @@ body.task-modal-open{overflow:hidden}
 .uc-client #tools [data-tool]:not([data-tool="pin"]):not([data-tool="select"]):not([data-tool="move"]){display:none!important}
 .pin.request-new{background:#ffce67;color:#171717}.pin.request-new.selected{background:#181818;color:#ffce67}
 .request-state{display:inline-block;padding:4px 8px;border-radius:5px;font-size:11px;font-weight:700;background:#f3f3ef;color:#343434}
-.request-state.new_request{background:#fff0c4;color:#885a00}.request-state.review,.request-state.quote{background:#e6edfa;color:#25497d}.request-state.scheduled{background:#e9ebfc;color:#464e88}.request-state.done{background:#39ff14;color:#111;border:1px solid #24bd0c}.taskitem.done .tasknumber{background:#39ff14;color:#111}.taskitem.done .taskmeta .task-completed-label{display:inline-block;margin-right:5px;padding:2px 7px;border-radius:4px;background:#39ff14;color:#111;font-weight:700}
+.request-state.new_request{background:#fff0c4;color:#885a00}.request-state.review,.request-state.quote{background:#e6edfa;color:#25497d}.request-state.scheduled{background:#e9ebfc;color:#464e88}.request-state.done{background:#d8ff00;color:#111;border:1px solid #a0bf00}.taskitem.done .tasknumber{background:#d8ff00;color:#111}.taskitem.done .taskmeta .task-completed-label{display:inline-block;margin-right:5px;padding:2px 7px;border-radius:4px;background:#d8ff00;color:#111;font-weight:700}
 
 /* FM request progress */
 .request-state.trade_assigned{background:#e1f2eb;color:#24634d}
@@ -380,7 +380,7 @@ body.task-modal-open{overflow:hidden}
 .fm-stages li:before{content:'○';display:block;font-size:14px;line-height:1;color:#8c9288}
 .fm-stages li.past{color:#385749;border-color:#9cbc9d}.fm-stages li.past:before{content:'✓';color:#466c4f}
 .fm-stages li.current{font-weight:750;color:#181818;border-color:#b6da00}.fm-stages li.current:before{content:'●';color:#617500}
-.fm-stages li.current.complete{border-color:#39ff14;color:#111;background:#39ff14;border-radius:4px;padding:5px 4px}.fm-stages li.current.complete:before{content:'✓';color:#111}
+.fm-stages li.current.complete{border-color:#d8ff00;color:#111;background:#d8ff00;border-radius:4px;padding:5px 4px}.fm-stages li.current.complete:before{content:'✓';color:#111}
 .fm-coordination{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
 .fm-coordination>div{background:white;border:1px solid #e3e5dc;border-radius:7px;padding:10px;min-width:0}
 .fm-coordination dt{font-size:10px;text-transform:uppercase;letter-spacing:.035em;color:#6a7065;margin-bottom:4px;font-weight:700}
