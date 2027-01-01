@@ -113,7 +113,7 @@ Deno.serve(async req=>{
   try{await deliver(transport,email,mail,"uc-invite-"+projectId+"-"+target.user_id+"-"+now.getTime())}
   catch(err){return reply(502,{error:err instanceof Error?err.message:"Email delivery not confirmed. Wait before retrying."})}
   const sentAt=new Date().toISOString();
-  const {error:saveError}=await admin.from("map_project_members").update({invitation_sent_at:sentAt}).eq("project_id",projectId).eq("user_id",target.user_id);
+  const {error:saveError}=await admin.rpc("audited_map_member_change",{pid:projectId,actor:caller,target:target.user_id,op:"invite",attrs:{sentAt}});
   if(saveError)console.error("invitation-accepted-status-save",saveError.code);
   return reply(200,{ok:true,accepted:true,email,sentAt,message:"Invitation accepted by the email service."});
  }catch(error){console.error("invitation-request-failed",error instanceof Error?error.name:"unknown");return reply(500,{error:"Could not send the invitation. Check the website connection and try again."});}

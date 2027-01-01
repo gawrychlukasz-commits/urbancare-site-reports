@@ -75,7 +75,7 @@ Deno.serve(async req=>{
   if(id===project.owner_id)return reply(400,{error:"The owner already has full access"},headers);
   const {data:existing}=await admin.from("map_project_members").select("user_id").eq("project_id",projectId).eq("user_id",id).maybeSingle();
   if(existing)return reply(409,{error:"User is already assigned to this project"},headers);
-  const {error:addError}=await admin.from("map_project_members").insert({project_id:projectId,user_id:id,full_name:name,email,phone,role});
+  const {error:addError}=await admin.rpc("audited_map_member_change",{pid:projectId,actor:caller,target:id,op:"add",attrs:{name,email,phone,role}});
   if(addError)throw addError;
   return reply(200,{ok:true,created,userId:id,temporaryPassword:created&&role!=="client"?password:null,email,name,phone,role,message:role==="client"?"Client account assigned. Share their permanent access link; they will verify their email without a password.":created?"Copy the temporary password now. It cannot be viewed later.":"Existing account added. They should use their existing password."},headers);
  }
@@ -88,11 +88,11 @@ Deno.serve(async req=>{
   if(!isOwner)return reply(403,{error:"Only project owner can change roles"},headers);
   const role=["admin","user","client"].includes(body.role)?body.role:null;
   if(!role)return reply(400,{error:"Invalid role"},headers);
-  const {error}=await admin.from("map_project_members").update({role}).eq("project_id",projectId).eq("user_id",memberId);
+  const {error}=await admin.rpc("audited_map_member_change",{pid:projectId,actor:caller,target:memberId,op:"role",attrs:{role}});
   if(error)throw error;return reply(200,{ok:true},headers);
  }
  if(action==="remove"){
-  const {error}=await admin.from("map_project_members").delete().eq("project_id",projectId).eq("user_id",memberId);
+  const {error}=await admin.rpc("audited_map_member_change",{pid:projectId,actor:caller,target:memberId,op:"remove"});
   if(error)throw error;
   return reply(200,{ok:true,message:"Access revoked for this project. The account remains available for other projects."},headers);
  }
@@ -102,6 +102,7 @@ Deno.serve(async req=>{
   const password=temporary();
   const {error}=await admin.auth.admin.updateUserById(memberId,{password});
   if(error)throw error;
+  const {error:auditError}=await admin.rpc("audited_map_member_change",{pid:projectId,actor:caller,target:memberId,op:"reset"});if(auditError)console.error("password-reset-audit",auditError.code);
   return reply(200,{ok:true,temporaryPassword:password,message:"New temporary password; display once only and have the user change it."},headers);
  }
  return reply(400,{error:"Unknown action"},headers);

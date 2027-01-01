@@ -333,7 +333,7 @@ async function open(id){
  // Don't replace the only intact copy with an empty online document.
  if(allowedBackup(backup)&&hasContent(backup)&&!restored&&(!hasContent(document)||Number(backup.updated)>Number(document.updated||0)+1000&&Number(backup.__cloudVersion)!==Number(row.version)))await preserveRecovery(backup,"Intact device copy retained").catch(e=>console.warn(e.message));
  document.__cloudVersion=row.version;document.__cloudPending=false;versions.set(id,row.version);contentKnown.set(id,hasContent(document));conflicts.delete(id);
- $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});void notifyRequests(id);return document;
+ $("mapConflictReload")?.classList.add("hidden");await localPut(document).catch(()=>{});void notifyRequests(id);void client.rpc("record_map_project_view",{pid:id}).then(({error})=>{if(error)console.warn("Project opening audit unavailable",error.code)}).catch(()=>{});return document;
 }
 async function putImpl(p){
  requireSession();
