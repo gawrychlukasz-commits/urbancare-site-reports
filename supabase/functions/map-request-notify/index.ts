@@ -6,7 +6,6 @@ const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:cor
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 const line=(v,max=240)=>String(v??"").replace(/[\r\n\u0000-\u001f\u007f]+/g," ").replace(/\s+/g," ").trim().slice(0,max);
-const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const singleEmail=v=>typeof v==="string"&&v.length<=254&&/^[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(v.trim())?v.trim():"";
 function formatNotification(row,project,member,link){
  const requesterEmail=singleEmail(row.requester_email);
@@ -23,13 +22,11 @@ function formatNotification(row,project,member,link){
  const details=String(row.task_details||"No further details supplied.").trim()||"No further details supplied.";
  const date=new Date(row.created_at);
  const submitted=Number.isNaN(date.getTime())?"":new Intl.DateTimeFormat("en-AU",{dateStyle:"medium",timeStyle:"short",timeZone:"Australia/Sydney"}).format(date)+" (Sydney time)";
- const subject="URBANCARE FM | "+client+" | Request #"+number+" – "+title;
+ const subject="URBANCARE | "+client+" | Maintenance Request #"+number+" – "+title;
  const status="Received — awaiting URBANCARE review";
- const fields=[["Client",client],["Project",projectName],...(site?[["Site",site]]:[]),["Plan",plan],["Submitted by",submittedBy],...(submitted?[["Submitted",submitted]]:[]),["Status",status]];
- const text=["URBANCARE | Facilities Management","","Maintenance request #"+number+" — "+title,"",...fields.map(([label,value])=>label+": "+value),"","Request details:",details,"","View request: "+link,"","URBANCARE Exterior Property Care","service@urbancare.au"].join("\n");
- const rows=fields.map(([label,value])=>'<tr><td style="padding:9px 12px 9px 0;color:#555555;font-size:13px;font-weight:bold;vertical-align:top;width:105px">'+escapeHtml(label)+'</td><td style="padding:9px 0;color:#171717;font-size:14px;vertical-align:top">'+escapeHtml(value)+'</td></tr>').join("");
- const html='<!doctype html><html><body style="margin:0;padding:0;background:#f4f4f2;color:#161616;font-family:Arial,Helvetica,sans-serif"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f4f2"><tr><td align="center" style="padding:20px 8px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#ffffff;border:1px solid #dddddd"><tr><td style="background:#171717;color:#ffffff;padding:22px 24px;border-bottom:5px solid #D8FF00"><div style="font-size:24px;font-weight:bold;letter-spacing:0.5px">URBANCARE</div><div style="font-size:11px;letter-spacing:1px;margin-top:6px">EXTERIOR PROPERTY CARE / FACILITIES MANAGEMENT</div></td></tr><tr><td style="padding:24px"><div style="font-size:12px;font-weight:bold;color:#444444">MAINTENANCE REQUEST #'+escapeHtml(number)+'</div><h1 style="font-size:24px;line-height:1.25;margin:9px 0 18px;color:#171717">'+escapeHtml(title)+'</h1><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #dddddd;border-bottom:1px solid #dddddd">'+rows+'</table><h2 style="font-size:16px;margin:22px 0 10px">Request details</h2><div style="font-size:15px;line-height:1.55;overflow-wrap:anywhere">'+escapeHtml(details).replace(/\r\n|\r|\n/g,"<br>")+'</div><table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td bgcolor="#D8FF00" style="padding:13px 20px;text-align:center"><a href="'+escapeHtml(link)+'" style="font-size:15px;font-weight:bold;color:#111111;text-decoration:none">View maintenance request</a></td></tr></table><p style="font-size:12px;line-height:1.4;color:#666666;margin:10px 0 0">Project access is required to open the request.</p></td></tr><tr><td style="border-top:1px solid #dddddd;padding:16px 24px;font-size:12px;line-height:1.6;color:#555555"><strong>URBANCARE</strong> · Exterior Property Care<br><a href="mailto:service@urbancare.au" style="color:#333333">service@urbancare.au</a></td></tr></table></td></tr></table></body></html>';
- return {subject,text,html,...(contactMatches?{reply_to:memberEmail}:{})};
+ const fields=[["Client",client],["Project",projectName],...(site?[["Site",site]]:[]),["Plan",plan],["Submitted by",submittedBy],...(submitted?[["Submitted",submitted]]:[]),["Status at submission",status]];
+ const text=["A maintenance request has been submitted via the URBANCARE Facilities Management portal.","","Request #"+number+": "+title,...fields.map(([label,value])=>label+": "+value),"","Request details:",details,"","View maintenance request: "+link,"","URBANCARE","Exterior Property Care | Facilities Management","service@urbancare.au"].join("\n");
+ return {subject,text,...(contactMatches?{reply_to:memberEmail}:{})};
 }
 
 Deno.serve(async req=>{
